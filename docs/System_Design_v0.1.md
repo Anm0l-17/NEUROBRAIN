@@ -132,7 +132,7 @@ Status 26 November 2026: Supabase storage of observations is implemented and pas
 
 ## 7. Full proposed neural design and what remains
 
-The existing `NeuroBrain_Architecture.mmd` and `NeuroBrain_OOM.mmd` describe the full proposed system. They are not claims that every box is implemented.
+`NeuroBrain_OOM.mmd` describes the full proposed system and is not a claim that every box is implemented. `NeuroBrain_Architecture.mmd` was redrawn on 29 November 2026 to show only what is built.
 
 The planned head takes a frozen 384-dimensional MiniLM embedding plus four metadata features, then uses **388 → 128 → 32 → 1**, with ReLU and dropout, totalling **53,953 trainable parameters**. It learns usefulness from fictional, grouped train/validation/test data; deterministic privacy rules always run first. Initial deployment is suggestion mode, with automatic exclusion gated by measured recall and downstream QA quality. No head, dataset, checkpoint, or reported accuracy exists at this checkpoint.
 

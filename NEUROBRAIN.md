@@ -91,7 +91,7 @@ To satisfy academic requirements, this project is grounded in peer-reviewed jour
 
 ## 6. System Architecture & Modules
 
-The diagram in `docs/NeuroBrain_Architecture.mmd` is the planned cloud design. The modules that exist (26 November 2026) are in `src/neurobrain/`:
+The diagram in `docs/NeuroBrain_Architecture.mmd` shows the pipeline as built (updated 29 November 2026; the earlier planned-cloud version is in git history). The modules that exist are in `src/neurobrain/`:
 
 | Module | Job |
 |---|---|

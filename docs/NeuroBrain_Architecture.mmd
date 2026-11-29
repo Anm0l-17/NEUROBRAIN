@@ -1,58 +1,54 @@
-%% NeuroBrain planned cloud architecture
+%% NeuroBrain architecture as built (30 November 2026). The earlier planned-cloud diagram is in git history.
 flowchart LR
-    U[User]
-    UI[Web or CLI interface]
-    AUTH[Supabase Auth]
-    G[Google Drive\nselected notes folder]
-    P[Privacy and input policy]
-    I[Import and chunk service]
-    M[Memory-admission model\nsuggestion or gated admission]
-    DB[(Supabase PostgreSQL\nversions, chunks, provenance)]
-    V[(pgvector\nembeddings)]
-    Q[User question]
-    R[Hybrid retrieval\nkeyword + semantic + time filters]
-    L[Local language model]
-    A[Cited answer or abstention]
-    F[Forget request]
-    X[Deletion service\npurge and verify]
-    T[Training and evaluation data\nfictional and versioned]
-    C[Versioned model checkpoint]
+    subgraph IN[Approved inputs only]
+        F[Selected Markdown or text file]
+        N[One Notion page\nvia its API]
+        W[One approved VS Code window\nlocal OCR, checked before and after capture]
+    end
 
-    U --> UI
-    UI --> AUTH
-    AUTH --> UI
+    P[Input policy\nallowed folder, no hidden or linked paths,\ndo-not-store marker, credential heuristic]
+    X[Extraction: qwen3.5:4b in Ollama\n~600-char windows + second pass\nexact quotes only]
+    V[Quote check\nevery quote must occur in the source;\nre-checked on save with hash and offsets]
+    DB[(SQLite\nsources with versions, chunks, FTS5,\ntombstones, deletion receipts)]
+    H[(Supabase PostgreSQL\noptional hosted store,\nrow-level security)]
 
-    G --> P
-    UI --> P
-    P --> I
-    I --> M
-    M --> DB
-    I --> V
-    DB --> V
+    Q[Question from Open WebUI\nmodel neurobrain-memory]
+    API[chat_api.py\nOpenAI-compatible bridge, port 8766,\nbearer chat key]
+    S[Search: FTS5 + stemming + stopwords\ntop five + next-note slot\noptional MiniLM hybrid, off]
+    SEL[Citation selector\nneurobrain-selector-v2, Qwen 3.5 4B + LoRA\nreturns note IDs only]
+    RC[Re-check: notes still exist\nbefore reply and before sending]
+    A[Exact stored quotes with citations\nor: no stored evidence]
 
-    Q --> R
-    R --> DB
-    R --> V
-    R --> L
-    L --> A
-    R --> A
+    FG[Forget: preview, confirm token]
+    FX[Delete all versions and copies,\ntombstone hashes, merge FTS index,\nstore receipt]
 
-    F --> X
-    X --> DB
-    X --> V
-    X --> G
+    T[Kaggle T4: QLoRA training\nSQuAD 2.0, HotpotQA, LongMemEval,\nfictional update rows; v4 adds Sonnet-written rows]
+    G[Sealed gate fixed before training\nv1 fail, v2 pass, v3 8/9 fail, v4 pending]
 
-    T --> C
-    C --> M
+    F --> P
+    N --> P
+    W --> P
+    P --> X --> V --> DB
+    V -. save-hosted flag .-> H
 
+    Q --> API --> S
+    DB --> S
+    S --> SEL --> RC --> A
+    RC --> DB
+
+    FG --> FX --> DB
+    FX -. hosted forget .-> H
+
+    T --> G -->|only a passing adapter| SEL
+
+    classDef input fill:#f1f5f9,stroke:#64748b,color:#1e293b;
     classDef service fill:#dbeafe,stroke:#2563eb,color:#172554;
     classDef storage fill:#dcfce7,stroke:#16a34a,color:#14532d;
     classDef security fill:#fef3c7,stroke:#d97706,color:#78350f;
     classDef model fill:#f3e8ff,stroke:#9333ea,color:#581c87;
-    classDef user fill:#f1f5f9,stroke:#64748b,color:#1e293b;
 
-    class UI,P,I,R,X service;
-    class G,DB,V storage;
-    class AUTH security;
-    class M,L,T,C model;
-    class U,Q,A user;
+    class F,N,W,Q,A input;
+    class API,S,RC service;
+    class DB,H storage;
+    class P,V,FG,FX security;
+    class X,SEL,T,G model;
