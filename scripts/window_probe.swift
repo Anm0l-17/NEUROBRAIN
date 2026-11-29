@@ -77,7 +77,8 @@ func containsMarker(_ image: CGImage, _ marker: String) throws -> Bool {
             guard try foreground(title) == id else { throw ProbeError.focusChanged }
             if readText {
                 guard text.utf8.count <= 24000 else { throw ProbeError.invalidInput }
-                let data = try JSONSerialization.data(withJSONObject: ["text": text, "window_id": id])
+                let bundle = window.owningApplication?.bundleIdentifier ?? ""
+                let data = try JSONSerialization.data(withJSONObject: ["text": text, "window_id": id, "title": title, "bundle_id": bundle])
                 print(String(decoding: data, as: UTF8.self))
             } else {
                 guard text.contains(marker) else { throw ProbeError.markerMissing }
