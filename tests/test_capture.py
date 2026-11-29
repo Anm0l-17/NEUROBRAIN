@@ -1,6 +1,12 @@
 import unittest
+from functools import partial
 
 from neurobrain.capture import Capture, CaptureLoop
+from neurobrain.consent import Consent
+
+AllowedLoop = partial(
+    CaptureLoop, consent=Consent(allow=["com.example.fixture.notes"])
+)
 
 
 class FakeClock:
@@ -20,7 +26,7 @@ class CaptureLoopTests(unittest.TestCase):
         clock = FakeClock()
         feed = [fixture("Descaling runs every 90 days.")] * 2
         saved = []
-        loop = CaptureLoop(lambda: feed.pop(0), saved.append, interval=5, clock=clock)
+        loop = AllowedLoop(lambda: feed.pop(0), saved.append, interval=5, clock=clock)
         self.assertTrue(loop.tick())
         clock.now = 10
         self.assertFalse(loop.tick())
@@ -30,7 +36,7 @@ class CaptureLoopTests(unittest.TestCase):
     def test_debounce_skips_reads_inside_the_interval(self):
         clock = FakeClock()
         reads = []
-        loop = CaptureLoop(
+        loop = AllowedLoop(
             lambda: reads.append(1) or fixture(f"v{len(reads)}"),
             lambda _: None,
             interval=5,
@@ -48,7 +54,7 @@ class CaptureLoopTests(unittest.TestCase):
         clock = FakeClock()
         texts = [f"fact {i}" for i in range(5)]
         feed = [fixture(t) for t in texts]
-        loop = CaptureLoop(
+        loop = AllowedLoop(
             lambda: feed.pop(0), lambda _: None, interval=0, limit=2, clock=clock
         )
         for _ in texts:
@@ -60,7 +66,7 @@ class CaptureLoopTests(unittest.TestCase):
     def test_same_text_in_another_window_is_saved(self):
         clock = FakeClock()
         feed = [fixture("shared line", window=1), fixture("shared line", window=2)]
-        loop = CaptureLoop(
+        loop = AllowedLoop(
             lambda: feed.pop(0), lambda _: None, interval=0, clock=clock
         )
         self.assertTrue(loop.tick())
@@ -75,7 +81,7 @@ class CaptureLoopTests(unittest.TestCase):
             fixture("B", window=2),
             fixture("A", window=1),
         ]
-        loop = CaptureLoop(
+        loop = AllowedLoop(
             lambda: feed.pop(0), lambda _: None, interval=0, limit=1, clock=clock
         )
         for _ in range(3):
@@ -86,7 +92,7 @@ class CaptureLoopTests(unittest.TestCase):
 
     def test_limit_below_one_is_rejected(self):
         with self.assertRaises(ValueError):
-            CaptureLoop(lambda: None, lambda _: None, limit=0, clock=FakeClock())
+            AllowedLoop(lambda: None, lambda _: None, limit=0, clock=FakeClock())
 
     def test_failed_save_keeps_capture_queued_for_retry(self):
         clock = FakeClock()
@@ -100,7 +106,7 @@ class CaptureLoopTests(unittest.TestCase):
                 raise OSError("disk full")
             saved.append(capture)
 
-        loop = CaptureLoop(lambda: feed.pop(0), store, interval=0, clock=clock)
+        loop = AllowedLoop(lambda: feed.pop(0), store, interval=0, clock=clock)
         loop.tick()
         with self.assertRaises(OSError):
             loop.drain()
@@ -112,7 +118,7 @@ class CaptureLoopTests(unittest.TestCase):
         clock = FakeClock()
         clock.now = 1000
         feed = [fixture("one"), fixture("two")]
-        loop = CaptureLoop(
+        loop = AllowedLoop(
             lambda: feed.pop(0), lambda _: None, interval=5, clock=clock
         )
         self.assertTrue(loop.tick())
@@ -121,7 +127,7 @@ class CaptureLoopTests(unittest.TestCase):
 
     def test_no_frontmost_allowed_window_returns_nothing(self):
         clock = FakeClock()
-        loop = CaptureLoop(lambda: None, lambda _: None, interval=0, clock=clock)
+        loop = AllowedLoop(lambda: None, lambda _: None, interval=0, clock=clock)
         self.assertFalse(loop.tick())
         self.assertEqual(len(loop.queue), 0)
 

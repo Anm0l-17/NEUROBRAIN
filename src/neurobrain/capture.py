@@ -19,9 +19,10 @@ class Capture:
 
 
 class CaptureLoop:
-    def __init__(self, read, store, *, interval=5.0, limit=50, clock):
+    def __init__(self, read, store, *, consent, interval=5.0, limit=50, clock):
         if limit < 1:
             raise ValueError("limit must be at least 1")
+        self.consent = consent
         self.read = read
         self.store = store
         self.interval = interval
@@ -33,7 +34,7 @@ class CaptureLoop:
         self.last_hash = {}
 
     def tick(self):
-        """Read once if the debounce interval has passed; queue only changed text."""
+        """Read once if the debounce interval has passed; queue only changed, allowed text."""
         now = self.clock()
         gap = None if self.last_read is None else now - self.last_read
         # A negative gap means the clock went back; treat it as an elapsed interval.
@@ -41,7 +42,8 @@ class CaptureLoop:
             return False
         self.last_read = now
         capture = self.read()
-        if capture is None:
+        # Refused text is dropped here, before it is hashed or queued.
+        if capture is None or not self.consent.allows(capture.bundle_id, capture.title):
             return False
         key = (capture.bundle_id, capture.window_id)
         text_hash = digest(capture.text)
