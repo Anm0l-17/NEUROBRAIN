@@ -185,3 +185,49 @@ Switch back to that window within five seconds. The one-shot probe captures only
 The saved-file CLI, interactive controls, offline MLP inference and synthetic Apple Vision marker check ran locally. The selected seed-17 checkpoint (learning rate 0.001, dropout 0.2) reloaded with zero prediction difference. Across four configurations the best validation average precision was 0.7755 on 18 rows. Repeats of that configuration gave 0.7615 (seed 42) and 0.7754 (seed 101). The embedding logistic baseline reached 0.8674. All six MLP runs achieved F1 0.8571. Final test rows remain reserved.
 
 Live Notion access, the actual approved-window switch tests and a signed-in hosted write require the supervisor's demo sources and local permissions. The database lifecycle instructions are in [Cloud Setup](Cloud_Setup.md).
+
+## Continuous capture (development branch)
+
+This captures real windows. It runs only from a checkout of `dev/continuous-observe`, with that checkout's own database. **Do not point any command here at the main checkout's live database.**
+
+1. Build once. Rebuilding the app later loses its permission.
+
+```bash
+scripts/build_host.sh
+```
+
+2. Create `.neurobrain/consent.json` with only the apps you want read. With no file, nothing is captured.
+
+```json
+{"allow": ["com.microsoft.VSCode", "notion.id", "com.apple.Notes"], "deny": []}
+```
+
+3. Open Ollama (`qwen3.5:4b` must be listed by `ollama list`), then open the app.
+
+```bash
+open .neurobrain/NeuroBrainCapture.app
+```
+
+4. macOS asks for Screen Recording. Allow **NeuroBrainCapture** in System Settings, Privacy & Security, Screen & System Audio Recording. Then choose Quit in the NB menu and open the app again.
+
+The menu bar shows `● NB recording` only while the host reports it. Other states: `NB paused`, `NB no apps allowed`, `⚠ NB consent file`, `⚠ NB stopped` (see `.neurobrain/host.log`). The menu lists saved, queued, failed, dropped and read-error counts.
+
+5. Ask questions through a second chat server on another port, because the demo uses 8766. Set `NEUROBRAIN_CHAT_KEY` first.
+
+```bash
+PYTHONPATH=src python3 -m neurobrain.chat_api --port 8767
+```
+
+6. Stop, revoke and forget:
+
+```bash
+PYTHONPATH=src python3 -m neurobrain consent pause
+```
+
+```bash
+PYTHONPATH=src python3 -m neurobrain --db .neurobrain/observations.sqlite3 forget-app com.apple.Notes --preview
+```
+
+7. Permission check (G8): turn the permission off in System Settings, quit and reopen the app. It must show `⚠ NB stopped`, and the log must say the capture was refused.
+
+Limits: only the front window of an allowed app, read by OCR; text over 6,000 characters is not saved; private-window and banking detection uses title words only.

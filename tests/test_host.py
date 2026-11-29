@@ -1,6 +1,7 @@
 import io
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -140,6 +141,11 @@ class HostTests(unittest.TestCase):
         _, lines = self.step(host, front(), reply({"text": TEXT}))
         self.assertNotIn(SECRET_TITLE, json.dumps(lines))
         self.assertNotIn(TEXT, json.dumps(lines))
+
+    def test_app_reads_the_same_status_fields(self):
+        source = Path(__file__).resolve().parents[1] / "scripts/capture_app.swift"
+        counts = re.search(r"counts\.title = \[([^\]]*)\]", source.read_text())
+        self.assertEqual(re.findall(r'"(\w+)"', counts[1]), list(STATUS_FIELDS[1:]))
 
     def fake_probe(self, status):
         probe = self.root / "probe"
