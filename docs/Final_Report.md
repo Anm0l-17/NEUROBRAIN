@@ -5,8 +5,9 @@ Minor project report. **Draft of 29 November 2026.**
 *[To fill in: author, roll number, department, guide, college. Required template and page limit not yet confirmed.]*
 
 *Status of this draft: updated 29 November with the final evaluation table, the selector v4 status and the final test
-count. Every number in this report appears in `reports/Final_Evaluation_2026-11.md` (cited below as "C2 row n"), which
-names the raw file behind it.*
+count. Every evaluation result in this report appears in `reports/Final_Evaluation_2026-11.md` (cited below as "C2 row
+n"), which names the raw file behind it. Training details (row counts, steps, times, parameter counts) and run-to-run
+variation come from the per-version READMEs cited beside them.*
 
 ---
 
@@ -285,7 +286,7 @@ ASCII made "Café" come back as "Cafè"; quotes were rewritten; and sentences we
 | Set | Old code | Final code |
 |---|---|---|
 | Four locked pages, written before any variant ran (46 facts) | 39 | **45** |
-| Seven development pages (79 facts; these shaped the fix) | 70–71 (an earlier run, file not kept, gave 65) | 79 |
+| Seven development pages (79 facts; these shaped the fix) | 70 (65 to 71 across four runs; the first file was overwritten) | 79 |
 
 On the locked pages the one-line encoding fix alone also reached 45; the prompt change and second pass were needed for
 the book club page. Total extraction time rose by 30% on the locked pages and about 6% on the development pages. Eleven scripted lifecycle fixtures (F01–F11,

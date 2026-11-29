@@ -1,4 +1,4 @@
-# Prototype demo runbook (final, 30 November 2026)
+# Prototype demo runbook (final; written 29 November 2026 for the 30 November demo)
 
 Use fictional content only. Do a full rehearsal on the presentation Mac a day early. Never show the chat key or the
 Notion token on screen, in slides or in a recording.
@@ -140,7 +140,7 @@ F12 (network drop during a hosted write) was not tested. F13 (second user sees n
 | F01 | Notion: "The violet demonstration is on 23 November 2026." | Retained after explicit save |
 | F02 | Saved Markdown: "Mira prefers concise answers with references." | Preference retained |
 | F03 | VS Code, Auto Save off: "The amber rehearsal room is Cedar 417." | Screen-only fact answerable before saving the file |
-| F04 | Save F03 to its file | Recorded as a separate route (cross-route merge not implemented) |
+| F04 | Save F03 to its file | One logical note with linked routes (single-sentence facts; multi-line files whose quotes differ do not link yet) |
 | F05 | Replace F01's date with 24 November | New version; answer uses 24 |
 | F06 | "Okay, thanks." | Nothing useful retained |
 | F07 | "Move that to there after the thing is finished." | Nothing stored |

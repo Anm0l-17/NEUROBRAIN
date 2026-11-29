@@ -38,7 +38,7 @@ merge → GGUF → Q4_K_M route as the adapters.
 | 26 | Lifecycle fixtures F01–F11 | scripted; Notion and OCR simulated | final code | all pass | `reports/extraction_recall_v1/f01_f11_new.json` |
 | 27 | Automated tests | `python3 -m unittest discover -s tests` | commit `4237dc5` | **108 run, 0 failures, 13 skipped** (optional numpy, training libraries or pinned encoder missing) | `reports/final_evaluation/test_run_2026-11-29.txt` |
 | 28 | Admission model (negative) | own test 48 / LoCoMo test 1,198 | MLP vs logistic regression, average precision | trained on own data: own 0.730 vs **0.806**, LoCoMo 0.453 vs **0.531**; on LoCoMo + own: own 0.797 vs **0.851**, LoCoMo 0.584 vs **0.638**. Logistic regression wins every comparison | `reports/admission_v2/report.json` (`ours_only`, `combined`) |
-| 29 | Generator adapters (negative) | 9 hand-written cases; 6 new probes | base vs adapter, all criteria | local pilot 4/9 vs 7/9 (failed); Kaggle compact 6/9 vs 8/9 (failed, needed 9/9); new probes 4/6 vs 4/6 (not promoted) | `reports/generator_pilot_v1/RESULTS.md`, `reports/attribution_followup/RESULTS.md` |
+| 29 | Generator adapters (negative) | 9 hand-written cases; 6 new probes | base vs adapter, all criteria | local pilot 4/9 vs 7/9 (failed); Kaggle compact, original instruction, 6/9 vs 8/9 (failed, needed 9/9); new probes with the expanded instruction 4/6 vs 4/6 (5/6 vs 5/6 with the original instruction; not promoted) | `reports/generator_pilot_v1/RESULTS.md`, `reports/attribution_followup/RESULTS.md` |
 | 30 | Encoder hybrid cost | first question; process memory | hybrid on | +2.6 to 4.0 s on the first question; memory about 26 MB → 480–512 MB | `reports/hybrid_v1/README.md` |
 
 ## Notes
