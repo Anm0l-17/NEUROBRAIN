@@ -4,9 +4,8 @@ from functools import partial
 from neurobrain.capture import Capture, CaptureLoop
 from neurobrain.consent import Consent
 
-AllowedLoop = partial(
-    CaptureLoop, consent=Consent(allow=["com.example.fixture.notes"])
-)
+ALLOWED = Consent(allow=["com.example.fixture.notes"])
+AllowedLoop = partial(CaptureLoop, consent=lambda: ALLOWED)
 
 
 class FakeClock:

@@ -5,6 +5,7 @@ import json
 import sqlite3
 from pathlib import Path
 
+from .consent import DEFAULT_PATH, pause, resume, revoke
 from .core import MemoryError, MemoryStore
 
 
@@ -40,6 +41,12 @@ def main(argv=None) -> int:
     action.add_argument("--preview", action="store_true")
     action.add_argument("--confirm", metavar="PREVIEW_TOKEN")
     commands.add_parser("policy")
+    consent = commands.add_parser("consent", help="Pause, resume or revoke capture")
+    consent.add_argument("--file", type=Path, default=DEFAULT_PATH)
+    actions = consent.add_subparsers(dest="action", required=True)
+    actions.add_parser("pause")
+    actions.add_parser("resume")
+    actions.add_parser("revoke").add_argument("bundle_id")
     server = commands.add_parser("serve")
     server.add_argument("--port", type=int, default=8765)
     args = parser.parse_args(argv)
@@ -48,6 +55,15 @@ def main(argv=None) -> int:
             from .web import serve
 
             serve(args.db, args.notes_root, args.port)
+            return 0
+        if args.command == "consent":
+            # Handled before the database opens: pausing must not depend on it.
+            if args.action == "revoke":
+                revoke(args.bundle_id, args.file)
+            else:
+                {"pause": pause, "resume": resume}[args.action](args.file)
+            result = {"done": args.action, "consent_file": str(args.file.resolve())}
+            print(json.dumps(result))
             return 0
         with MemoryStore(args.db, args.notes_root) as store:
             if args.command == "init":

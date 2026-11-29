@@ -20,6 +20,7 @@ class Capture:
 
 class CaptureLoop:
     def __init__(self, read, store, *, consent, interval=5.0, limit=50, clock):
+        """consent() returns the Consent to apply now, or None to capture and save nothing."""
         if limit < 1:
             raise ValueError("limit must be at least 1")
         self.consent = consent
@@ -41,34 +42,51 @@ class CaptureLoop:
         if gap is not None and 0 <= gap < self.interval:
             return False
         self.last_read = now
+        if self.consent() is None:
+            return False
         capture = self.read()
+        if capture is None:
+            return False
+        # Loaded again, because pause or revoke may arrive while the read runs.
         # Refused text is dropped here, before it is hashed or queued.
-        if capture is None or not self.consent.allows(capture.bundle_id, capture.title):
+        consent = self.consent()
+        if consent is None or not consent.allows(capture.bundle_id, capture.title):
             return False
         key = (capture.bundle_id, capture.window_id)
         text_hash = digest(capture.text)
         if self.last_hash.get(key) == text_hash:
             return False
-        self.last_hash[key] = text_hash
         if len(self.queue) >= self.limit:
             # shortcut: drops the oldest capture and counts it; the queue is not persisted, upgrade if captures must survive a crash
-            dropped = self.queue.popleft()
+            self._forget(self.queue.popleft())
             self.dropped += 1
-            dropped_key = (dropped.bundle_id, dropped.window_id)
-            # Forget the dropped text as "seen" so it is saved again when read next.
-            if self.last_hash.get(dropped_key) == digest(dropped.text):
-                del self.last_hash[dropped_key]
+        self.last_hash[key] = text_hash
         self.queue.append(capture)
         return True
+
+    def _forget(self, capture):
+        """Unmark text that was never saved, so it is queued again when next read."""
+        key = (capture.bundle_id, capture.window_id)
+        if self.last_hash.get(key) == digest(capture.text):
+            del self.last_hash[key]
 
     def drain(self):
         """Save queued captures in arrival order; returns how many were saved.
 
-        An item leaves the queue only after its save succeeds, so a failed save is retried.
+        Consent is checked before each save. A paused loop keeps its queue; an app that is
+        no longer allowed has its queued items discarded. Otherwise an item leaves the
+        queue only after its save succeeds, so a failed save is retried.
         """
         saved = 0
         while self.queue:
-            self.store(self.queue[0])
+            consent = self.consent()
+            if consent is None:
+                break
+            capture = self.queue[0]
+            if not consent.allows(capture.bundle_id, capture.title):
+                self._forget(self.queue.popleft())
+                continue
+            self.store(capture)
             self.queue.popleft()
             saved += 1
         return saved

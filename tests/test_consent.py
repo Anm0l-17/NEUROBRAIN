@@ -90,7 +90,7 @@ class ConsentTests(unittest.TestCase):
         loop = CaptureLoop(
             lambda: Capture(VAULT, 1, "Vault Fixture", "PIN 4821"),
             saved.append,
-            consent=Consent(allow=[VAULT], deny=[VAULT]),
+            consent=lambda: Consent(allow=[VAULT], deny=[VAULT]),
             clock=lambda: 0.0,
         )
         self.assertFalse(loop.tick())
