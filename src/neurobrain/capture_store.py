@@ -1,5 +1,7 @@
 """Save one redacted capture: extract exact quotes, check consent again, then import."""
 
+import sqlite3
+
 from .core import MemoryError, MemoryStore
 from .extract import extract_notes
 
@@ -14,6 +16,16 @@ class CaptureStore:
         self.extractor = extractor
 
     def __call__(self, capture):
+        try:
+            return self._save(capture)
+        except sqlite3.OperationalError as exc:
+            # Another program holds the database: wait, without using up an attempt.
+            name = getattr(exc, "sqlite_errorname", "")
+            if name.startswith(("SQLITE_BUSY", "SQLITE_LOCKED")):
+                return False
+            raise
+
+    def _save(self, capture):
         with MemoryStore(self.db, self.notes_root) as store:
             # Forgotten text still on screen is not extracted again.
             if store.is_forgotten(capture.text):

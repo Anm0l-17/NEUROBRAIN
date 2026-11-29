@@ -14,7 +14,7 @@ from pathlib import Path
 from uuid import uuid4
 
 from .cloud import HostedMemory
-from .core import MemoryError, MemoryStore
+from .core import NOTES_ROOT, OBSERVATIONS_DB, MemoryError, MemoryStore
 from .extract import answer, search_evidence
 
 MODEL = "neurobrain-memory"
@@ -254,9 +254,9 @@ def create_server(db, notes_root, token, port=8766, answerer=answer, hosted=Fals
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "--db", type=Path, default=Path(".neurobrain/observations.sqlite3")
+        "--db", type=Path, default=OBSERVATIONS_DB
     )
-    parser.add_argument("--notes-root", type=Path, default=Path("examples/notes"))
+    parser.add_argument("--notes-root", type=Path, default=NOTES_ROOT)
     parser.add_argument("--port", type=int, default=8766)
     parser.add_argument(
         "--hosted",

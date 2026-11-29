@@ -11,7 +11,15 @@ from urllib.parse import urlencode
 from uuid import UUID
 
 from .cloud import request, setting
-from .core import MemoryError, MemoryStore, NotePolicy, digest, now
+from .core import (
+    NOTES_ROOT,
+    OBSERVATIONS_DB,
+    MemoryError,
+    MemoryStore,
+    NotePolicy,
+    digest,
+    now,
+)
 
 
 def notion_text(page):
@@ -126,9 +134,9 @@ def main(argv=None):
         help="Explicitly send permitted extracted notes to signed-in Supabase storage",
     )
     parser.add_argument(
-        "--db", type=Path, default=Path(".neurobrain/observations.sqlite3")
+        "--db", type=Path, default=OBSERVATIONS_DB
     )
-    parser.add_argument("--notes-root", type=Path, default=Path("examples/notes"))
+    parser.add_argument("--notes-root", type=Path, default=NOTES_ROOT)
     args = parser.parse_args(argv)
     try:
         screen = None

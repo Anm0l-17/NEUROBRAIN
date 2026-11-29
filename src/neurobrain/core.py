@@ -11,6 +11,13 @@ from pathlib import Path
 from uuid import uuid4
 
 
+# Default data paths are tied to this checkout, so a command run from elsewhere
+# cannot open another checkout's database.
+ROOT = Path(__file__).resolve().parents[2]
+OBSERVATIONS_DB = ROOT / ".neurobrain/observations.sqlite3"
+NOTES_ROOT = ROOT / "examples/notes"
+
+
 class MemoryError(ValueError):
     """A controlled user-facing input or policy error."""
 
@@ -131,6 +138,9 @@ CREATE TABLE IF NOT EXISTS observation_metadata(
 """
 
 
+SCHEMA_OBJECTS = frozenset(re.findall(r"IF NOT EXISTS (\w+)", SCHEMA))
+
+
 # Question words carry no subject; matching them let unrelated notes fill the top five.
 STOPWORDS = frozenset(
     "a an and are as at be by can could did do does for from had has have how i in is it "
@@ -174,14 +184,26 @@ class MemoryStore:
         self.db.row_factory = sqlite3.Row
         self.db.execute("PRAGMA foreign_keys=ON")
         self.db.execute("PRAGMA secure_delete=ON")
-        self.db.execute("PRAGMA journal_mode=DELETE")
         version = self.db.execute("PRAGMA user_version").fetchone()[0]
         if version not in (0, 1):
             self.db.close()
             raise MemoryError(
                 "Unsupported database version; use the matching application."
             )
-        self.db.executescript("BEGIN;\n" + SCHEMA + "\nPRAGMA user_version=1;\nCOMMIT;")
+        # WAL lets the chat server read while a capture is being written.
+        if self.db.execute("PRAGMA journal_mode=WAL").fetchone()[0] != "wal":
+            self.db.close()
+            raise MemoryError(
+                "Cannot switch the database to WAL; close other programs using it."
+            )
+        existing = {
+            r[0] for r in self.db.execute("SELECT name FROM sqlite_master")
+        }
+        # Opening a current database writes nothing, so it never waits for a writer.
+        if version != 1 or not SCHEMA_OBJECTS <= existing:
+            self.db.executescript(
+                "BEGIN IMMEDIATE;\n" + SCHEMA + "\nPRAGMA user_version=1;\nCOMMIT;"
+            )
         fts = self.db.execute(
             "SELECT sql FROM sqlite_master WHERE name='chunks_fts'"
         ).fetchone()[0]
@@ -627,6 +649,10 @@ class MemoryStore:
         # FTS5 keeps deleted terms in old index segments until they are merged away.
         with self.db:
             self.db.execute("INSERT INTO chunks_fts(chunks_fts) VALUES('optimize')")
+        # Old page images stay in the write-ahead log until it is truncated.
+        log_cleared = not self.db.execute(
+            "PRAGMA wal_checkpoint(TRUNCATE)"
+        ).fetchone()[0]
         try:
             from .semantic import invalidate_cache
 
@@ -639,6 +665,7 @@ class MemoryStore:
             "removed_versions": preview["versions"],
             "removed_chunks": preview["chunks"],
             "duplicate_chunks_elsewhere": preview["duplicate_chunks_elsewhere"],
-            "verified": True,
+            "verified": log_cleared,
+            "log_cleared": log_cleared,
             "original_file_deleted": False,
         }

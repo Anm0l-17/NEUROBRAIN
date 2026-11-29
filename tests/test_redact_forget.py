@@ -154,8 +154,13 @@ class CaptureToDatabaseTests(unittest.TestCase):
     def memory(self):
         return MemoryStore(self.db, self.root)
 
+    def database_bytes(self):
+        """The database file with its write-ahead log and shared-memory file."""
+        files = (Path(f"{self.db}{end}") for end in ("", "-wal", "-shm"))
+        return b"".join(f.read_bytes() for f in files if f.exists())
+
     def assert_gone(self, memory, *strings):
-        raw = self.db.read_bytes()
+        raw = self.database_bytes()
         for string in strings:
             self.assertNotIn(string.encode(), raw)
             for table in ("sources", "chunks", "observation_metadata"):
@@ -177,7 +182,7 @@ class CaptureToDatabaseTests(unittest.TestCase):
         )
         self.capture(text, title="zsh - person.fixture@example.invalid")
         self.assertEqual(len(self.seen), 1)
-        raw = self.db.read_bytes()
+        raw = self.database_bytes()
         for _, secret in REDACTION.values():
             self.assertNotIn(secret, " ".join(self.seen[0]))
             self.assertNotIn(secret.encode(), raw)
@@ -198,6 +203,7 @@ class CaptureToDatabaseTests(unittest.TestCase):
     def test_forget_one_capture_keeps_the_others(self):
         ids = self.three_edits_and_a_page()
         with self.memory() as memory:
+            self.assertIn(b"Mira Ostrowski", self.database_bytes())
             preview = memory.preview_forget(ids[FACTS[1]])
             self.assertEqual(preview["source_ids"], [ids[FACTS[1]]])
             # The shared first line stays in the two other captures, and is counted.
@@ -209,7 +215,11 @@ class CaptureToDatabaseTests(unittest.TestCase):
 
     def test_forget_app_leaves_nothing_from_that_app(self):
         self.three_edits_and_a_page()
-        with self.memory() as memory:
+        with self.memory() as reader, self.memory() as memory:
+            # A second open connection, as the chat server would be, keeps the log alive.
+            reader.sources()
+            for string in (*FACTS[:4], "kettle_service", EDITOR):
+                self.assertIn(string.encode(), self.database_bytes())
             preview = memory.preview_forget_app(EDITOR.upper())
             self.assertEqual(preview["versions"], 3)
             self.assertEqual(preview["duplicate_chunks_elsewhere"], 0)

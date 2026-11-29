@@ -6,18 +6,18 @@ import sqlite3
 from pathlib import Path
 
 from .consent import DEFAULT_PATH, pause, resume, revoke
-from .core import MemoryError, MemoryStore
+from .core import NOTES_ROOT, ROOT, MemoryError, MemoryStore
 
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(
         description="NeuroBrain local evidence-memory baseline"
     )
-    parser.add_argument("--db", type=Path, default=Path(".neurobrain/memory.sqlite3"))
+    parser.add_argument("--db", type=Path, default=ROOT / ".neurobrain/memory.sqlite3")
     parser.add_argument(
         "--notes-root",
         type=Path,
-        default=Path("examples/notes"),
+        default=NOTES_ROOT,
         help="Only notes inside this explicitly allowed directory can be imported or queried",
     )
     commands = parser.add_subparsers(dest="command", required=True)

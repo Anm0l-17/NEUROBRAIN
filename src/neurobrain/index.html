@@ -66,6 +66,6 @@ async function run(action){try{await action();}catch(error){status(error.message
 byId('import-form').onsubmit=event=>{event.preventDefault();run(async()=>{const result=await api('/api/import',{path:byId('path').value});status(result.duplicate?'This version is already stored.':`Imported version ${result.version}.`);await loadSources();});};
 byId('search-form').onsubmit=event=>{event.preventDefault();run(async()=>{showEvidence(await api('/api/search?q='+encodeURIComponent(byId('query').value)));status('Search complete.');});};
 byId('cancel-delete').onclick=()=>{pending=null;byId('delete-dialog').close();};
-byId('confirm-delete').onclick=()=>run(async()=>{if(!pending)return;const result=await api('/api/forget',pending);pending=null;byId('delete-dialog').close();byId('evidence').replaceChildren();status(`Forgot ${result.removed_chunks} passages. Deletion verified. Original file kept.`);await loadSources();});
+byId('confirm-delete').onclick=()=>run(async()=>{if(!pending)return;const result=await api('/api/forget',pending);pending=null;byId('delete-dialog').close();byId('evidence').replaceChildren();status(`Forgot ${result.removed_chunks} passages. ${result.verified?'Deletion verified.':'Old copies remain in the database log until other programs close it.'} Original file kept.`);await loadSources();});
 run(loadSources);
 </script></body></html>
