@@ -1,0 +1,139 @@
+{
+ "v1 sealed (359)": {
+  "reports/selector_v1/base_eval.json": {
+   "model": "qwen3.5:4b",
+   "answerable_exact": "135/237",
+   "exact": 0.435,
+   "abstain_recall": 0.172,
+   "abstain_precision": 0.955,
+   "errors": 0
+  },
+  "reports/selector_v1/converted_base_eval.json": {
+   "model": "neurobrain-selector-base",
+   "answerable_exact": "127/237",
+   "exact": 0.443,
+   "abstain_recall": 0.262,
+   "abstain_precision": 0.889,
+   "errors": 0
+  },
+  "reports/selector_v1/adapter_eval.json": {
+   "model": "neurobrain-selector-v1",
+   "answerable_exact": "122/237",
+   "exact": 0.674,
+   "abstain_recall": 0.984,
+   "abstain_precision": 0.571,
+   "errors": 0
+  }
+ },
+ "v2 sealed (291)": {
+  "reports/selector_v2/converted_base_eval.json": {
+   "model": "neurobrain-selector-base",
+   "answerable_exact": "96/181",
+   "exact": 0.433,
+   "abstain_recall": 0.273,
+   "abstain_precision": 1.0,
+   "errors": 0
+  },
+  "reports/selector_v2/adapter_v1_eval.json": {
+   "model": "neurobrain-selector-v1",
+   "answerable_exact": "107/181",
+   "exact": 0.739,
+   "abstain_recall": 0.982,
+   "abstain_precision": 0.671,
+   "errors": 0
+  },
+  "reports/selector_v2/adapter_eval.json": {
+   "model": "neurobrain-selector-v2",
+   "answerable_exact": "140/181",
+   "exact": 0.78,
+   "abstain_recall": 0.791,
+   "abstain_precision": 0.87,
+   "errors": 0
+  }
+ },
+ "v3 sealed (261)": {
+  "reports/selector_v3/converted_base_eval.json": {
+   "model": "neurobrain-selector-base",
+   "answerable_exact": "85/142",
+   "exact": 0.51,
+   "abstain_recall": 0.403,
+   "abstain_precision": 1.0,
+   "errors": 0
+  },
+  "reports/selector_v3/adapter_v2_eval.json": {
+   "model": "neurobrain-selector-v2",
+   "answerable_exact": "112/142",
+   "exact": 0.816,
+   "abstain_recall": 0.849,
+   "abstain_precision": 0.927,
+   "errors": 0
+  },
+  "reports/selector_v3/adapter_eval.json": {
+   "model": "neurobrain-selector-v3",
+   "answerable_exact": "114/142",
+   "exact": 0.851,
+   "abstain_recall": 0.908,
+   "abstain_precision": 0.923,
+   "errors": 0
+  }
+ },
+ "v3 gate (items 1-9)": {
+  "converted base": {
+   "items": [
+    "1 FAIL abstain recall 0.403 (min 0.50)",
+    "2 PASS abstain precision 1.000 (min 0.85)",
+    "3 FAIL answerable exact 85/142 (min 83 and 107)",
+    "4 FAIL fixtures 9/9, near misses empty 4/6 (9, min 5)",
+    "5 PASS errors on both files 0 (max 0)",
+    "6 FAIL current value exact 26/92 (min 69)",
+    "7 FAIL stale line cited 82/115 (max 28)",
+    "8 FAIL book club 1/8, dues 0/2 (min 6, both dues)",
+    "9 PASS sibling + lone 83/83 (min 79), update-file abstain precision 1.000 (min 0.85)"
+   ],
+   "reported": {
+    "update_original": "9/16",
+    "update_absent": "35/49",
+    "longmemeval_update": "8/19"
+   },
+   "gate": "FAIL"
+  },
+  "v2": {
+   "items": [
+    "1 PASS abstain recall 0.849 (min 0.50)",
+    "2 PASS abstain precision 0.927 (min 0.85)",
+    "3 PASS answerable exact 112/142 (min 83 and 107)",
+    "4 PASS fixtures 9/9, near misses empty 6/6 (9, min 5)",
+    "5 PASS errors on both files 0 (max 0)",
+    "6 FAIL current value exact 46/92 (min 69)",
+    "7 FAIL stale line cited 61/115 (max 28)",
+    "8 FAIL book club 2/8, dues 0/2 (min 6, both dues)",
+    "9 PASS sibling + lone 83/83 (min 79), update-file abstain precision 0.926 (min 0.85)"
+   ],
+   "reported": {
+    "update_original": "6/16",
+    "update_absent": "49/49",
+    "longmemeval_update": "8/19"
+   },
+   "gate": "FAIL"
+  },
+  "v3": {
+   "items": [
+    "1 PASS abstain recall 0.908 (min 0.50)",
+    "2 PASS abstain precision 0.923 (min 0.85)",
+    "3 PASS answerable exact 114/142 (min 83 and 107)",
+    "4 PASS fixtures 9/9, near misses empty 6/6 (9, min 5)",
+    "5 PASS errors on both files 0 (max 0)",
+    "6 PASS current value exact 92/92 (min 69)",
+    "7 PASS stale line cited 6/115 (max 28)",
+    "8 FAIL book club 5/8, dues 1/2 (min 6, both dues)",
+    "9 PASS sibling + lone 83/83 (min 79), update-file abstain precision 1.000 (min 0.85)"
+   ],
+   "reported": {
+    "update_original": "15/16",
+    "update_absent": "49/49",
+    "longmemeval_update": "14/19"
+   },
+   "gate": "FAIL"
+  }
+ }
+}
