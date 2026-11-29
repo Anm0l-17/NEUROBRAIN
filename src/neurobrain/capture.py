@@ -20,6 +20,8 @@ class Capture:
 
 class CaptureLoop:
     def __init__(self, read, store, *, interval=5.0, limit=50, clock):
+        if limit < 1:
+            raise ValueError("limit must be at least 1")
         self.read = read
         self.store = store
         self.interval = interval
@@ -33,7 +35,9 @@ class CaptureLoop:
     def tick(self):
         """Read once if the debounce interval has passed; queue only changed text."""
         now = self.clock()
-        if self.last_read is not None and now - self.last_read < self.interval:
+        gap = None if self.last_read is None else now - self.last_read
+        # A negative gap means the clock went back; treat it as an elapsed interval.
+        if gap is not None and 0 <= gap < self.interval:
             return False
         self.last_read = now
         capture = self.read()
@@ -46,15 +50,23 @@ class CaptureLoop:
         self.last_hash[key] = text_hash
         if len(self.queue) >= self.limit:
             # shortcut: drops the oldest capture and counts it; the queue is not persisted, upgrade if captures must survive a crash
-            self.queue.popleft()
+            dropped = self.queue.popleft()
             self.dropped += 1
+            dropped_key = (dropped.bundle_id, dropped.window_id)
+            # Forget the dropped text as "seen" so it is saved again when read next.
+            if self.last_hash.get(dropped_key) == digest(dropped.text):
+                del self.last_hash[dropped_key]
         self.queue.append(capture)
         return True
 
     def drain(self):
-        """Save queued captures in arrival order; returns how many were saved."""
+        """Save queued captures in arrival order; returns how many were saved.
+
+        An item leaves the queue only after its save succeeds, so a failed save is retried.
+        """
         saved = 0
         while self.queue:
-            self.store(self.queue.popleft())
+            self.store(self.queue[0])
+            self.queue.popleft()
             saved += 1
         return saved

@@ -68,6 +68,57 @@ class CaptureLoopTests(unittest.TestCase):
         self.assertTrue(loop.tick())
         self.assertEqual(len(loop.queue), 2)
 
+    def test_evicted_window_text_is_saved_when_read_again(self):
+        clock = FakeClock()
+        feed = [
+            fixture("A", window=1),
+            fixture("B", window=2),
+            fixture("A", window=1),
+        ]
+        loop = CaptureLoop(
+            lambda: feed.pop(0), lambda _: None, interval=0, limit=1, clock=clock
+        )
+        for _ in range(3):
+            clock.now += 1
+            self.assertTrue(loop.tick())
+        self.assertEqual([c.text for c in loop.queue], ["A"])
+        self.assertEqual(loop.dropped, 2)
+
+    def test_limit_below_one_is_rejected(self):
+        with self.assertRaises(ValueError):
+            CaptureLoop(lambda: None, lambda _: None, limit=0, clock=FakeClock())
+
+    def test_failed_save_keeps_capture_queued_for_retry(self):
+        clock = FakeClock()
+        feed = [fixture("fact")]
+        saved = []
+        calls = []
+
+        def store(capture):
+            calls.append(capture)
+            if len(calls) == 1:
+                raise OSError("disk full")
+            saved.append(capture)
+
+        loop = CaptureLoop(lambda: feed.pop(0), store, interval=0, clock=clock)
+        loop.tick()
+        with self.assertRaises(OSError):
+            loop.drain()
+        self.assertEqual(len(loop.queue), 1)
+        self.assertEqual(loop.drain(), 1)
+        self.assertEqual(saved, [fixture("fact")])
+
+    def test_clock_going_backwards_does_not_stop_reads(self):
+        clock = FakeClock()
+        clock.now = 1000
+        feed = [fixture("one"), fixture("two")]
+        loop = CaptureLoop(
+            lambda: feed.pop(0), lambda _: None, interval=5, clock=clock
+        )
+        self.assertTrue(loop.tick())
+        clock.now = 10
+        self.assertTrue(loop.tick())
+
     def test_no_frontmost_allowed_window_returns_nothing(self):
         clock = FakeClock()
         loop = CaptureLoop(lambda: None, lambda _: None, interval=0, clock=clock)
