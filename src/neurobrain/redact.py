@@ -21,9 +21,9 @@ _PATTERNS = [
         ),
         # Password and key assignments: the rest of the line, as passphrases hold spaces.
         (
-            r"(?:password|passwd|pwd|secret|token|authorization|api[_ -]?key|access[_ -]?key)"
-            # A suffix needs "_" or "-" (SECRET_KEY), so "Secretary:" is left alone.
-            r"(?:[_-][\w-]{0,32})?[\"']?\s*[:=]\s*[^\n]+",
+            r"(?:password|passwd|pwd|secret|token|authorization|api[_ -]?key|access[_ -]?key|secret[_ -]?key)"
+            # A suffix is digits (PASSWORD1) or starts "_" or "-", so "Secretary:" stays.
+            r"(?:\d{1,4})?(?:[_-][\w-]{0,32})?[\"']?\s*[:=]\s*[^\n]+",
             re.IGNORECASE,
         ),
         (r"\bBearer\s+[\w.~+/=-]{8,}", re.IGNORECASE),

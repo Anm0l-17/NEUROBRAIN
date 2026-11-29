@@ -85,6 +85,9 @@ class RedactTests(unittest.TestCase):
                 "lQfixture",
             ),
             ("SECRET_KEY=django-fixture", "django-fixture"),
+            ("SECRETKEY=fixture-value", "fixture-value"),
+            ("PASSWORD1=fixture-value", "fixture-value"),
+            ("MY_SECRET2=fixture-value", "fixture-value"),
             ("AWS_SECRET_ACCESS_KEY: fixture/value", "fixture/value"),
         ):
             with self.subTest(text=text):
