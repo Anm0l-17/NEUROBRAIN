@@ -1,5 +1,8 @@
 import json
+import os
 import sqlite3
+import subprocess
+import sys
 import tempfile
 import threading
 import unittest
@@ -15,6 +18,20 @@ from neurobrain.extract import answer, extract_notes
 
 FACT = "Spare fuse rating is 13 A."
 KEY = "test-only-" * 4
+
+
+# Opens each database path it is sent, and says whether that worked.
+OPENER = """
+import sys
+from pathlib import Path
+from neurobrain.core import MemoryStore
+for line in sys.stdin:
+    try:
+        MemoryStore(Path(line.strip()), Path(sys.argv[1])).close()
+        print("ok", flush=True)
+    except Exception as exc:
+        print(repr(exc), flush=True)
+"""
 
 
 def extractor(text, source, route):
@@ -80,24 +97,30 @@ class WalTests(unittest.TestCase):
             self.assertEqual(memory.sources(), [])
 
     def test_programs_opening_a_new_database_together_all_succeed(self):
-        for number in range(10):
-            self.db = self.root / f"race{number}.sqlite3"
-            start = threading.Barrier(8)
-            errors = []
-
-            def open_once(start=start, errors=errors):
-                start.wait()
-                try:
-                    self.memory().close()
-                except Exception as exc:
-                    errors.append(repr(exc))
-
-            threads = [threading.Thread(target=open_once) for _ in range(8)]
-            for thread in threads:
-                thread.start()
-            for thread in threads:
-                thread.join()
-            self.assertEqual(errors, [])
+        # Separate processes: threads in one process rarely collide here.
+        environment = dict(os.environ, PYTHONPATH=os.pathsep.join(sys.path))
+        workers = [
+            subprocess.Popen(
+                [sys.executable, "-c", OPENER, str(self.root)],
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                text=True,
+                env=environment,
+            )
+            for _ in range(8)
+        ]
+        try:
+            for number in range(30):
+                for worker in workers:
+                    worker.stdin.write(f"{self.root}/race{number}.sqlite3\n")
+                    worker.stdin.flush()
+                replies = [worker.stdout.readline().strip() for worker in workers]
+                self.assertEqual(replies, ["ok"] * len(workers))
+        finally:
+            for worker in workers:
+                worker.stdin.close()
+                worker.wait(timeout=30)
+                worker.stdout.close()
 
     def test_open_and_search_work_while_another_program_writes(self):
         self.save()
