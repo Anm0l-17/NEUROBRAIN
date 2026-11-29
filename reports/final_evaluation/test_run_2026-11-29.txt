@@ -1,0 +1,6 @@
+# PYTHONPATH=src python3 -m unittest discover -s tests
+# commit 4237dc5, 2026-11-29 17:00 IST, Python 3.13.13
+----------------------------------------------------------------------
+Ran 108 tests in 1.860s
+
+OK (skipped=13)
