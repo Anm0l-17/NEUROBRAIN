@@ -5,6 +5,7 @@ import subprocess
 from pathlib import Path
 
 from .core import MemoryError, NotePolicy
+from .redact import redact
 
 
 class ScreenReader:
@@ -45,7 +46,7 @@ class ScreenReader:
         if self.window_id is not None and self.window_id != current:
             raise MemoryError("Approved window changed; start a new session")
         self.window_id = current
-        return NotePolicy.decode(result["text"].encode())
+        return NotePolicy.decode(redact(result["text"]).encode())
 
     def check(self):
         if self.window_id is None:

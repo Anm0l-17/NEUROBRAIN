@@ -41,6 +41,13 @@ def main(argv=None) -> int:
     action.add_argument("--preview", action="store_true")
     action.add_argument("--confirm", metavar="PREVIEW_TOKEN")
     commands.add_parser("policy")
+    app_forgetter = commands.add_parser(
+        "forget-app", help="Delete every saved capture from one app"
+    )
+    app_forgetter.add_argument("bundle_id")
+    app_action = app_forgetter.add_mutually_exclusive_group(required=True)
+    app_action.add_argument("--preview", action="store_true")
+    app_action.add_argument("--confirm", metavar="PREVIEW_TOKEN")
     consent = commands.add_parser("consent", help="Pause, resume or revoke capture")
     consent.add_argument("--file", type=Path, default=DEFAULT_PATH)
     actions = consent.add_subparsers(dest="action", required=True)
@@ -105,6 +112,12 @@ def main(argv=None) -> int:
                     store.preview_forget(args.source_id)
                     if args.preview
                     else store.forget(args.source_id, args.confirm)
+                )
+            elif args.command == "forget-app":
+                result = (
+                    store.preview_forget_app(args.bundle_id)
+                    if args.preview
+                    else store.forget_app(args.bundle_id, args.confirm)
                 )
             else:
                 result = {

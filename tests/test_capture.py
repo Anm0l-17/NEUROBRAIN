@@ -107,8 +107,7 @@ class CaptureLoopTests(unittest.TestCase):
 
         loop = AllowedLoop(lambda: feed.pop(0), store, interval=0, clock=clock)
         loop.tick()
-        with self.assertRaises(OSError):
-            loop.drain()
+        self.assertEqual(loop.drain(), 0)
         self.assertEqual(len(loop.queue), 1)
         self.assertEqual(loop.drain(), 1)
         self.assertEqual(saved, [fixture("fact")])

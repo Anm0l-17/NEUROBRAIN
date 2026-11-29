@@ -23,6 +23,14 @@ def digest(value: str) -> str:
     return hashlib.sha256(value.encode("utf-8")).hexdigest()
 
 
+# Text matching this is refused on import; capture redaction removes it first.
+CREDENTIAL = re.compile(
+    r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----"
+    r"|\b(?:password|api[_ -]?key|access[_ -]?token)\s*[:=]\s*\S+",
+    re.IGNORECASE,
+)
+
+
 class NotePolicy:
     """Explicit directory allowlist and conservative input restrictions.
 
@@ -71,12 +79,7 @@ class NotePolicy:
             raise MemoryError("Empty or binary notes cannot be imported.")
         if re.search(r"(?im)^\s*(?:<!--\s*)?neurobrain:\s*do[- ]not[- ]store\b", text):
             raise MemoryError("The note contains a NeuroBrain do-not-store directive.")
-        if re.search(
-            r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----"
-            r"|\b(?:password|api[_ -]?key|access[_ -]?token)\s*[:=]\s*\S+",
-            text,
-            re.IGNORECASE,
-        ):
+        if CREDENTIAL.search(text):
             raise MemoryError(
                 "The note contains a possible credential; import refused."
             )
@@ -207,7 +210,16 @@ class MemoryStore:
         path, text = self.policy.read(path)
         return self._import(path, text, list(passages(text)))
 
-    def import_observation(self, text: str, extraction: dict) -> dict:
+    def is_forgotten(self, text: str) -> bool:
+        return bool(
+            self.db.execute(
+                "SELECT 1 FROM tombstones WHERE content_hash=?", (digest(text),)
+            ).fetchone()
+        )
+
+    def import_observation(
+        self, text: str, extraction: dict, app: str | None = None
+    ) -> dict:
         from .extract import extract_notes
 
         # Validate evidence again at persistence, even for caller-supplied extraction.
@@ -230,6 +242,9 @@ class MemoryStore:
         if extraction["route"] == "screen-ocr":
             # Each distinct capture is its own source, so scrolling never hides earlier notes.
             key.append(digest(text))
+        if app:
+            checked["app"] = app
+            key.append(app)
         path = self.policy.root / ("observation-" + digest(json.dumps(key)) + ".md")
         rows = [
             (n["text"], n["char_start"], n["char_end"], n["line_start"], n["line_end"])
@@ -466,68 +481,121 @@ class MemoryStore:
         inspected = self.inspect(source_id)
         source = inspected["source"]
         observation = inspected["observation"] or {}
+        # A capture that names its app is one item. Older screen captures, which do
+        # not, are grouped by window title.
+        app = observation.get("app")
         window = (
-            [observation["source"]] if observation.get("route") == "screen-ocr" else []
+            [observation["source"]]
+            if observation.get("route") == "screen-ocr" and not app
+            else []
         )
         # Base: every version of this path, plus every capture of the same screen window.
         # Then one more hop: in-scope copies reached by another route, whose bytes match
         # exactly (content hash) or after whitespace normalisation (trailing newline, OCR spacing).
         # shortcut: scans every chunk, fine at demo size; add a normalized-hash column to scale.
-        everything = [
+        everything = self._forgettable()
+        base = [
+            r
+            for r in everything
+            if r["path"] == source["path"]
+            or (
+                window
+                and r["route"] == "screen-ocr"
+                and r["origin"] == window[0]
+                and not r["app"]
+            )
+        ]
+        hashes = {r["content_hash"] for r in base}
+        # Whole chunk sets must match: one shared short quote ("Approved.") is not the same note.
+        # shortcut: 24 characters is a guess for "substantial"; short notes link by exact hash only.
+        wanted = (
+            []
+            if app
+            else [
+                frozenset(self._texts(r["id"]))
+                for r in base
+                if sum(map(len, self._texts(r["id"]))) >= 24
+            ]
+        )
+        rows = [
+            r
+            for r in everything
+            if r in base
+            or r["content_hash"] in hashes
+            or (self._texts(r["id"]) and frozenset(self._texts(r["id"])) in wanted)
+        ]
+        return self._preview(
+            rows,
+            everything,
+            "This capture and copies with identical content, with their FTS entries"
+            if app
+            else "All imported versions of this source, copies with identical content, other captures of the same screen window, and their FTS entries",
+        )
+
+    def preview_forget_app(self, app: str) -> dict:
+        everything = self._forgettable()
+        wanted = app.strip().casefold()
+        rows = [r for r in everything if r["app"] and r["app"].casefold() == wanted]
+        if not rows:
+            raise MemoryError("No saved captures from this app.")
+        return self._preview(
+            rows, everything, "Every saved capture from this app, with their FTS entries"
+        )
+
+    def _forgettable(self):
+        return [
             row
             for row in self.db.execute(
                 """SELECT s.id,s.path,s.content_hash,count(c.id) AS chunks,
                     json_extract(m.metadata,'$.route') AS route,
-                    json_extract(m.metadata,'$.source') AS origin
+                    json_extract(m.metadata,'$.source') AS origin,
+                    json_extract(m.metadata,'$.app') AS app
                 FROM sources s LEFT JOIN chunks c ON c.source_id=s.id
                 LEFT JOIN observation_metadata m ON m.source_id=s.id
                 GROUP BY s.id ORDER BY s.path,s.version"""
             )
             if self._allowed(row["path"])
         ]
-        base = [
-            r
-            for r in everything
-            if r["path"] == source["path"]
-            or (window and r["route"] == "screen-ocr" and r["origin"] == window[0])
-        ]
-        hashes = {r["content_hash"] for r in base}
 
-        def texts(r):
-            return {
-                norm(c[0])
-                for c in self.db.execute(
-                    "SELECT text FROM chunks WHERE source_id=?", (r["id"],)
-                )
-            }
+    def _texts(self, source_id):
+        return {
+            norm(c[0])
+            for c in self.db.execute(
+                "SELECT text FROM chunks WHERE source_id=?", (source_id,)
+            )
+        }
 
-        # Whole chunk sets must match: one shared short quote ("Approved.") is not the same note.
-        # shortcut: 24 characters is a guess for "substantial"; short notes link by exact hash only.
-        wanted = [frozenset(texts(r)) for r in base if sum(map(len, texts(r))) >= 24]
-        rows = [
-            r
-            for r in everything
-            if r in base
-            or r["content_hash"] in hashes
-            or (texts(r) and frozenset(texts(r)) in wanted)
-        ]
+    def _preview(self, rows, everything, scope):
         content_hashes = sorted({row["content_hash"] for row in rows})
         source_ids = [row["id"] for row in rows]
         chunks = sum(row["chunks"] for row in rows)
         token = digest("|".join(source_ids + content_hashes + [str(chunks)]))
+        going = set().union(*(self._texts(sid) for sid in source_ids))
         return {
             "source_ids": source_ids,
             "versions": len(rows),
             "chunks": chunks,
             "preview_token": token,
-            "scope": "All imported versions of this source, copies with identical content, other captures of the same screen window, and their FTS entries",
+            # The same lines saved from somewhere this deletion does not reach (F04).
+            "duplicate_chunks_elsewhere": sum(
+                len(self._texts(r["id"]) & going)
+                for r in everything
+                if r["id"] not in source_ids
+            ),
+            "scope": scope,
             "boundary": "Original files, backups, and previously displayed answers remain outside this deletion.",
         }
 
     def forget(self, source_id: str, preview_token: str) -> dict:
+        return self._delete(lambda: self.preview_forget(source_id), preview_token)
+
+    def forget_app(self, app: str, preview_token: str) -> dict:
+        return self._delete(lambda: self.preview_forget_app(app), preview_token)
+
+    def _delete(self, make_preview, preview_token):
         with self.db:
             self.db.execute("BEGIN IMMEDIATE")
-            preview = self.preview_forget(source_id)
+            preview = make_preview()
             if preview_token != preview["preview_token"]:
                 raise MemoryError(
                     "Deletion preview is stale; preview the source again."
@@ -570,6 +638,7 @@ class MemoryStore:
             "completed_at": completed,
             "removed_versions": preview["versions"],
             "removed_chunks": preview["chunks"],
+            "duplicate_chunks_elsewhere": preview["duplicate_chunks_elsewhere"],
             "verified": True,
             "original_file_deleted": False,
         }

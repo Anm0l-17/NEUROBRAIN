@@ -2,12 +2,16 @@
 
 The reader and the store are injected, so the loop runs on fixture records in
 tests and on the real window probe later. Nothing here touches the database.
+Allowed text is redacted here, before it is hashed, queued or stored.
 """
 
 from collections import deque
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from .core import digest
+from .redact import redact
+
+ATTEMPTS = 3
 
 
 @dataclass(frozen=True)
@@ -31,6 +35,8 @@ class CaptureLoop:
         self.limit = limit
         self.queue = deque()
         self.dropped = 0
+        self.failed = 0
+        self.attempts = 0  # failed saves of the item at the head of the queue
         self.last_read = None
         self.last_hash = {}
 
@@ -52,6 +58,9 @@ class CaptureLoop:
         consent = self.consent()
         if consent is None or not consent.allows(capture.bundle_id, capture.title):
             return False
+        capture = replace(
+            capture, title=redact(capture.title), text=redact(capture.text)
+        )
         key = (capture.bundle_id, capture.window_id)
         text_hash = digest(capture.text)
         if self.last_hash.get(key) == text_hash:
@@ -59,6 +68,7 @@ class CaptureLoop:
         if len(self.queue) >= self.limit:
             # shortcut: drops the oldest capture and counts it; the queue is not persisted, upgrade if captures must survive a crash
             self._forget(self.queue.popleft())
+            self.attempts = 0
             self.dropped += 1
         self.last_hash[key] = text_hash
         self.queue.append(capture)
@@ -71,11 +81,12 @@ class CaptureLoop:
             del self.last_hash[key]
 
     def drain(self):
-        """Save queued captures in arrival order; returns how many were saved.
+        """Save queued captures in arrival order; returns how many the store took.
 
-        Consent is checked before each save. A paused loop keeps its queue; an app that is
-        no longer allowed has its queued items discarded. Otherwise an item leaves the
-        queue only after its save succeeds, so a failed save is retried.
+        Never raises. Consent is checked before each save. A paused loop keeps its queue;
+        an app that is no longer allowed has its queued items discarded. A store that
+        returns False keeps the item for a later call. A store that raises is tried
+        ATTEMPTS times over successive calls, then the item is dropped and counted.
         """
         saved = 0
         while self.queue:
@@ -85,8 +96,18 @@ class CaptureLoop:
             capture = self.queue[0]
             if not consent.allows(capture.bundle_id, capture.title):
                 self._forget(self.queue.popleft())
+                self.attempts = 0
                 continue
-            self.store(capture)
+            try:
+                if self.store(capture) is False:
+                    break
+            except Exception:  # a failing item must not stop the host
+                self.attempts += 1
+                if self.attempts < ATTEMPTS:
+                    break
+                self.failed += 1
+            else:
+                saved += 1
             self.queue.popleft()
-            saved += 1
+            self.attempts = 0
         return saved

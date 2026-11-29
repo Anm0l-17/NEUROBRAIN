@@ -1,0 +1,36 @@
+"""Save one redacted capture: extract exact quotes, check consent again, then import."""
+
+from .core import MemoryError, MemoryStore
+from .extract import extract_notes
+
+
+class CaptureStore:
+    """The store for CaptureLoop. Returns False to leave a capture queued."""
+
+    def __init__(self, db, notes_root, *, consent, extractor=extract_notes):
+        self.db = db
+        self.notes_root = notes_root
+        self.consent = consent
+        self.extractor = extractor
+
+    def __call__(self, capture):
+        with MemoryStore(self.db, self.notes_root) as store:
+            # Forgotten text still on screen is not extracted again.
+            if store.is_forgotten(capture.text):
+                return True
+        try:
+            extraction = self.extractor(capture.text, capture.title, "screen-ocr")
+        except MemoryError as exc:
+            # The model server is unreachable: wait, without using up an attempt.
+            if isinstance(exc.__cause__, OSError):
+                return False
+            raise
+        if not extraction["notes"]:
+            return True
+        # Extraction is slow, so pause or revoke may have arrived since the last check.
+        consent = self.consent()
+        if consent is None or not consent.allows(capture.bundle_id, capture.title):
+            return False
+        with MemoryStore(self.db, self.notes_root) as store:
+            store.import_observation(capture.text, extraction, app=capture.bundle_id)
+        return True
