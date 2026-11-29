@@ -1,6 +1,7 @@
 """Which windows may be captured: an opt-in allowlist, deny rules that always win,
 and the pause and revoke controls."""
 
+import fcntl
 import json
 import os
 import tempfile
@@ -95,7 +96,8 @@ class Consent:
 
 def _pause_marker(path):
     # A separate file, so pausing works even when the consent file cannot be read.
-    return Path(path).with_name("capture.paused")
+    # Resolved, so a link and its target share one marker.
+    return Path(path).resolve().with_name("capture.paused")
 
 
 def is_paused(path=DEFAULT_PATH):
@@ -103,7 +105,7 @@ def is_paused(path=DEFAULT_PATH):
         _pause_marker(path).lstat()
     except FileNotFoundError:
         return False
-    except OSError:
+    except (OSError, RuntimeError):
         return True
     return True
 
@@ -131,6 +133,16 @@ def resume(path=DEFAULT_PATH):
 def revoke(bundle_id, path=DEFAULT_PATH):
     """Take an app off the allowlist. Rows already saved stay; use forget for those."""
     path = Path(path)
+    # Locked on the folder, so commands run at the same time cannot undo each other.
+    folder = os.open(path.resolve().parent, os.O_RDONLY)
+    try:
+        fcntl.flock(folder, fcntl.LOCK_EX)
+        _remove_allowed(bundle_id, path.resolve())
+    finally:
+        os.close(folder)
+
+
+def _remove_allowed(bundle_id, path):
     data = _read(path)
     allowed = data.get("allow", [])
     kept = [b for b in allowed if _normalise(b) != _normalise(bundle_id)]
@@ -142,6 +154,8 @@ def revoke(bundle_id, path=DEFAULT_PATH):
     try:
         with os.fdopen(handle, "w", encoding="utf-8") as stream:
             json.dump(data, stream, indent=2)
+            stream.flush()
+            os.fsync(stream.fileno())
         os.replace(temp, path)
     finally:
         Path(temp).unlink(missing_ok=True)

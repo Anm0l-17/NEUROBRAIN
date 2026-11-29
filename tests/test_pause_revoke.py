@@ -1,11 +1,15 @@
 import io
 import json
 import tempfile
+import threading
+import time
 import unittest
 from contextlib import redirect_stdout
 from functools import partial
 from pathlib import Path
+from unittest.mock import patch
 
+from neurobrain import consent as consent_module
 from neurobrain.capture import Capture, CaptureLoop
 from neurobrain.cli import main
 from neurobrain.consent import Consent, active_consent, pause, resume, revoke
@@ -159,6 +163,38 @@ class PauseRevokeTests(unittest.TestCase):
         with self.assertRaises(MemoryError):
             revoke(NOTES, self.path)
         self.assertFalse(self.path.exists())
+
+    def test_revokes_at_the_same_time_all_take_effect(self):
+        apps = ["a.b", "c.d", "e.f"]
+        self.allow(*apps)
+        read = consent_module._read
+
+        def slow_read(path):
+            data = read(path)
+            time.sleep(0.05)
+            return data
+
+        with patch.object(consent_module, "_read", slow_read):
+            threads = [
+                threading.Thread(target=revoke, args=(app, self.path)) for app in apps
+            ]
+            for thread in threads:
+                thread.start()
+            for thread in threads:
+                thread.join()
+        self.assertEqual(json.loads(self.path.read_text(encoding="utf-8"))["allow"], [])
+
+    def test_commands_on_a_link_reach_the_real_file(self):
+        (self.root / "linked").mkdir()
+        link = self.root / "linked/consent.json"
+        link.symlink_to(self.path)
+        pause(link)
+        self.assertIsNone(active_consent(self.path))
+        resume(self.path)
+        self.assertIsNotNone(active_consent(link))
+        revoke(NOTES, link)
+        self.assertTrue(link.is_symlink())
+        self.assertFalse(Consent.load(self.path).allows(NOTES, "Window"))
 
     def test_commands_work_without_opening_the_database(self):
         database = self.root / "never.sqlite3"
