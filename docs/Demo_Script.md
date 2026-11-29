@@ -19,7 +19,7 @@ Two terminals:
 | 3:00 | **Demo 2: ask.** In Open WebUI ask: *When is the teal kite workshop?* | "The answer is the exact line, with its source and the route `screen-ocr`." |
 | 3:30 | Ask: *Who picks the books?* then *Why did the dues go up?* | "These come from a Notion page saved earlier. Each answer cites the line it came from." |
 | 4:00 | **Demo 3: no evidence.** Ask: *When is the pink submarine launch?* | "Nothing in my notes says this, so it says so instead of guessing." |
-| 4:30 | **Demo 4: forget** (only the `teal-kite.md` source saved in Demo 1; check its `path` in the first command's output). In Terminal B run the three commands below. Then ask *When is the teal kite workshop?* again. | "Forgetting is previewed, then confirmed with a token. All versions are deleted and a receipt is stored. Now it has no evidence." |
+| 4:30 | **Demo 4: forget** (only the source saved in Demo 1: in the first command's output it is the entry with the newest `imported_at`; screen captures show a path like `observation-….md`). In Terminal B run the three commands below. Then ask *When is the teal kite workshop?* again. | "Forgetting is previewed, then confirmed with a token. All versions are deleted and a receipt is stored. Now it has no evidence." |
 | 5:30 | Slides 7–9 | "v2 passed a rule written before training. v3 was better on most measures but missed one item, so by our own rule it is not used. Two other models failed and we report that." |
 | 6:30 | Slides 10–12 | "The main open problem is choosing the current fact over an older one. Next: score v4 with the same gate." |
 
