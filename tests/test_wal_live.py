@@ -53,17 +53,51 @@ class WalTests(unittest.TestCase):
         other.execute("INSERT INTO tombstones VALUES('x','now')")
         return other
 
-    def test_database_is_wal_and_old_database_is_converted(self):
+    def old_database(self):
         old = sqlite3.connect(self.db)
         old.execute("PRAGMA journal_mode=DELETE")
         old.execute("CREATE TABLE unrelated(x)")
         old.commit()
         old.close()
+
+    def test_new_database_is_wal(self):
         with self.memory() as memory:
             self.assertEqual(
                 memory.db.execute("PRAGMA journal_mode").fetchone()[0], "wal"
             )
+
+    def test_existing_database_is_refused_unchanged_until_converted(self):
+        self.old_database()
+        before = self.db.read_bytes()
+        with self.assertRaisesRegex(MemoryError, "not in WAL mode"):
+            self.memory()
+        self.assertEqual(self.db.read_bytes(), before)
+        self.assertEqual(list(self.root.iterdir()), [self.db])
+        converted = sqlite3.connect(self.db)
+        converted.execute("PRAGMA journal_mode=WAL")
+        converted.close()
+        with self.memory() as memory:
             self.assertEqual(memory.sources(), [])
+
+    def test_programs_opening_a_new_database_together_all_succeed(self):
+        for number in range(10):
+            self.db = self.root / f"race{number}.sqlite3"
+            start = threading.Barrier(8)
+            errors = []
+
+            def open_once(start=start, errors=errors):
+                start.wait()
+                try:
+                    self.memory().close()
+                except Exception as exc:
+                    errors.append(repr(exc))
+
+            threads = [threading.Thread(target=open_once) for _ in range(8)]
+            for thread in threads:
+                thread.start()
+            for thread in threads:
+                thread.join()
+            self.assertEqual(errors, [])
 
     def test_open_and_search_work_while_another_program_writes(self):
         self.save()

@@ -6,6 +6,7 @@ import hashlib
 import json
 import re
 import sqlite3
+import time
 from datetime import UTC, datetime
 from pathlib import Path
 from uuid import uuid4
@@ -190,15 +191,17 @@ class MemoryStore:
             raise MemoryError(
                 "Unsupported database version; use the matching application."
             )
-        # WAL lets the chat server read while a capture is being written.
-        if self.db.execute("PRAGMA journal_mode=WAL").fetchone()[0] != "wal":
-            self.db.close()
-            raise MemoryError(
-                "Cannot switch the database to WAL; close other programs using it."
-            )
-        existing = {
-            r[0] for r in self.db.execute("SELECT name FROM sqlite_master")
-        }
+        # Read the tables before the journal mode: whoever creates them sets WAL first.
+        existing = {r[0] for r in self.db.execute("SELECT name FROM sqlite_master")}
+        if self.db.execute("PRAGMA journal_mode").fetchone()[0] != "wal":
+            # WAL is stored in the file and older builds do not expect it, so an
+            # existing database is never converted just by being opened.
+            if existing or self._start_wal() != "wal":
+                self.db.close()
+                raise MemoryError(
+                    "This database is not in WAL mode. Convert a copy, never the live "
+                    "file: sqlite3 COPY 'PRAGMA journal_mode=WAL'"
+                )
         # Opening a current database writes nothing, so it never waits for a writer.
         if version != 1 or not SCHEMA_OBJECTS <= existing:
             self.db.executescript(
@@ -218,6 +221,19 @@ class MemoryStore:
                     " content_rowid='id', tokenize='porter unicode61')"
                 )
                 self.db.execute("INSERT INTO chunks_fts(chunks_fts) VALUES('rebuild')")
+
+    def _start_wal(self):
+        # SQLite does not wait for the lock here, so programs opening a new file
+        # together would fail at once without this retry.
+        deadline = time.monotonic() + 5
+        while True:
+            try:
+                return self.db.execute("PRAGMA journal_mode=WAL").fetchone()[0]
+            except sqlite3.OperationalError:
+                if time.monotonic() > deadline:
+                    self.db.close()
+                    raise
+                time.sleep(0.05)
 
     def close(self):
         self.db.close()
