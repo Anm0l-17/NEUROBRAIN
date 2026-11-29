@@ -21,8 +21,9 @@ class CaptureStore:
         try:
             extraction = self.extractor(capture.text, capture.title, "screen-ocr")
         except MemoryError as exc:
-            # The model server is unreachable: wait, without using up an attempt.
-            if isinstance(exc.__cause__, OSError):
+            # The model server refuses connections: wait, without using up an attempt.
+            # A timeout or HTTP error can be caused by this text, so it counts.
+            if isinstance(getattr(exc.__cause__, "reason", None), ConnectionError):
                 return False
             raise
         if not extraction["notes"]:

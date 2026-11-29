@@ -15,14 +15,15 @@ _PATTERNS = [
     for pattern, flags in (
         # A whole key block, or everything after the header if the end is off screen.
         (
-            r"-----BEGIN [A-Z ]{0,30}PRIVATE KEY-----.*?"
-            r"(?:-----END [A-Z ]{0,30}PRIVATE KEY-----|\Z)",
+            r"-----BEGIN [A-Z ]{0,30}PRIVATE KEY(?: BLOCK)?-----.*?"
+            r"(?:-----END [A-Z ]{0,30}PRIVATE KEY(?: BLOCK)?-----|\Z)",
             re.DOTALL,
         ),
         # Password and key assignments: the rest of the line, as passphrases hold spaces.
         (
             r"(?:password|passwd|pwd|secret|token|authorization|api[_ -]?key|access[_ -]?key)"
-            r"[\w-]{0,32}[\"']?\s*[:=]\s*[^\n]+",
+            # A suffix needs "_" or "-" (SECRET_KEY), so "Secretary:" is left alone.
+            r"(?:[_-][\w-]{0,32})?[\"']?\s*[:=]\s*[^\n]+",
             re.IGNORECASE,
         ),
         (r"\bBearer\s+[\w.~+/=-]{8,}", re.IGNORECASE),

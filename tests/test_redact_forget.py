@@ -5,6 +5,7 @@ import unittest
 from contextlib import redirect_stdout
 from functools import partial
 from pathlib import Path
+from urllib.error import HTTPError, URLError
 
 from neurobrain.capture import ATTEMPTS, Capture, CaptureLoop
 from neurobrain.capture_store import CaptureStore
@@ -78,6 +79,13 @@ class RedactTests(unittest.TestCase):
                 "MIIfixture",
             ),
             ("-----BEGIN RSA PRIVATE KEY-----\nMIIfixture", "MIIfixture"),
+            (
+                "-----BEGIN PGP PRIVATE KEY BLOCK-----\nlQfixture\n"
+                "-----END PGP PRIVATE KEY BLOCK-----",
+                "lQfixture",
+            ),
+            ("SECRET_KEY=django-fixture", "django-fixture"),
+            ("AWS_SECRET_ACCESS_KEY: fixture/value", "fixture/value"),
         ):
             with self.subTest(text=text):
                 self.assertNotIn(secret, redact(text))
@@ -86,6 +94,16 @@ class RedactTests(unittest.TestCase):
         for fact in FACTS:
             with self.subTest(fact=fact):
                 self.assertEqual(redact(fact), fact)
+
+    def test_ordinary_words_containing_a_keyword_are_unchanged(self):
+        for line in (
+            "Secretary: Jane Doe handles bookings.",
+            "Undersecretary: Ana Ruiz chairs the board.",
+            "Tokens: 5 per user per day.",
+            "tokenizer: BPE with 32k vocab",
+        ):
+            with self.subTest(line=line):
+                self.assertEqual(redact(line), line)
 
     def test_redacted_text_is_accepted_for_import(self):
         text = "\n".join(line for line, _ in REDACTION.values())
@@ -242,7 +260,9 @@ class CaptureToDatabaseTests(unittest.TestCase):
 
     def test_unreachable_model_holds_the_capture(self):
         def unreachable(*_):
-            raise MemoryError("Local extraction failed") from OSError("refused")
+            raise MemoryError("Local extraction failed") from URLError(
+                ConnectionRefusedError()
+            )
 
         self.store.extractor = unreachable
         self.capture(FACTS[0])
@@ -251,6 +271,26 @@ class CaptureToDatabaseTests(unittest.TestCase):
         self.assertEqual((len(self.loop.queue), self.loop.failed), (1, 0))
         self.store.extractor = partial(every_line, self.seen)
         self.assertEqual(self.loop.drain(), 1)
+
+    def test_timeout_or_http_error_uses_up_attempts(self):
+        causes = (
+            TimeoutError("timed out"),
+            URLError(TimeoutError("timed out")),
+            HTTPError("http://127.0.0.1", 500, "error", None, None),
+        )
+        for number, cause in enumerate(causes, 1):
+            with self.subTest(cause=cause):
+
+                def failing(*_, cause=cause):
+                    raise MemoryError("Local extraction failed") from cause
+
+                self.store.extractor = failing
+                self.capture(f"{FACTS[0]} {number}", window=number)
+                for _ in range(ATTEMPTS):
+                    self.loop.drain()
+                self.assertEqual(
+                    (len(self.loop.queue), self.loop.failed), (0, number)
+                )
 
     def test_capture_that_can_never_save_does_not_block_the_queue(self):
         self.capture("neurobrain: do-not-store\nprivate line")
