@@ -2,10 +2,12 @@ import io
 import json
 import os
 import re
+import shlex
 import subprocess
 import sys
 import tempfile
 import threading
+import time
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from functools import partial
@@ -128,6 +130,63 @@ class HostTests(unittest.TestCase):
             self.step(host, *bad)
         self.assertEqual((host.read_errors, len(host.loop.queue)), (6, 0))
 
+    def test_repeated_read_failures_change_the_state(self):
+        host = self.host()
+        states = []
+        for _ in range(3):
+            states += [self.step(host, reply(code=1))[1][-1]["state"]]
+        self.assertEqual(states, ["recording", "recording", "cannot-read"])
+        # A step inside the debounce reads nothing and must not clear the warning.
+        self.now -= 9
+        self.assertEqual(self.step(host)[0], [])
+        self.assertEqual(host.state(), "cannot-read")
+        self.assertEqual(
+            self.step(host, reply(code=3))[1][-1]["state"], "recording"
+        )
+
+    def orphan(self, probe_body, seconds_before_parent_exits):
+        """Start the host from a shell that then exits; True if the host exits too."""
+        arguments = self.fake_probe("authorized")
+        (self.root / "probe").write_text(probe_body)
+        environment = dict(os.environ, PYTHONPATH=os.pathsep.join(sys.path))
+        command = shlex.join(
+            [sys.executable, "-m", "neurobrain.host", *arguments]
+        )
+        started = subprocess.run(
+            [
+                "/bin/sh",
+                "-c",
+                f"{command} >/dev/null 2>&1 & echo $!; "
+                f"sleep {seconds_before_parent_exits}",
+            ],
+            capture_output=True,
+            env=environment,
+            timeout=30,
+        )
+        pid = int(started.stdout)
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline:
+            try:
+                os.kill(pid, 0)
+            except ProcessLookupError:
+                return True
+            time.sleep(0.1)
+        os.kill(pid, 9)
+        return False
+
+    def test_host_exits_when_its_parent_goes(self):
+        probe = (
+            "#!/bin/sh\n"
+            '[ "$1" = --permission-status ] && {{ sleep {}; echo authorized; exit 0; }}\n'
+            "sleep {}; exit 3\n"
+        )
+        for name, permission, read, parent in (
+            ("during startup", 2, 0, 1),
+            ("during a read", 0, 12, 2),
+        ):
+            with self.subTest(name=name):
+                self.assertTrue(self.orphan(probe.format(permission, read), parent))
+
     def test_removed_permission_pauses_the_host(self):
         host = self.host()
         calls, lines = self.step(host, reply(code=2))
@@ -242,9 +301,10 @@ class ThreadedQueueTests(unittest.TestCase):
                 release.set()
                 worker.join(10)
                 self.assertEqual(stored[-1], "new")
+                # Only a capture that was not saved counts as dropped.
                 self.assertEqual(
                     (len(loop.queue), loop.attempts, loop.failed, loop.dropped),
-                    (0, 0, 0, 1),
+                    (0, 0, 0, int(error)),
                 )
 
 

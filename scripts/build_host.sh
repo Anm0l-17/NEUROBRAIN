@@ -7,7 +7,11 @@
 set -e
 cd "$(dirname "$0")/.."
 ROOT=$(pwd -P)
-PYTHON=${NEUROBRAIN_PYTHON:-$(command -v python3)}
+PYTHON=$(command -v "${NEUROBRAIN_PYTHON:-python3}") || PYTHON=
+case $PYTHON in
+  /*) ;;
+  *) echo "Python not found; set NEUROBRAIN_PYTHON to an absolute path."; exit 1 ;;
+esac
 OUT=.neurobrain
 mkdir -p "$OUT"
 
@@ -18,7 +22,13 @@ compile() {
 # app NAME BUNDLE_ID SOURCE MENU_BAR_ONLY
 app() {
   dir="$OUT/$1.app"
-  if [ -d "$dir" ]; then echo "Kept $dir"; return; fi
+  if [ -d "$dir" ]; then
+    # A copied checkout would otherwise keep using the original one's database.
+    if [ "$(plutil -extract NeuroBrainRoot raw "$dir/Contents/Info.plist")" != "$ROOT" ]; then
+      echo "$dir was built for another checkout; delete it and build again."; exit 1
+    fi
+    echo "Kept $dir"; return
+  fi
   rm -rf "$dir.partial"
   mkdir -p "$dir.partial/Contents/MacOS"
   compile "$3" "$dir.partial/Contents/MacOS/$1"

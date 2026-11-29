@@ -210,7 +210,7 @@ open .neurobrain/NeuroBrainCapture.app
 
 4. macOS asks for Screen Recording. Allow **NeuroBrainCapture** in System Settings, Privacy & Security, Screen & System Audio Recording. Then choose Quit in the NB menu and open the app again.
 
-The menu bar shows `● NB recording` only while the host reports it. Other states: `NB paused`, `NB no apps allowed`, `⚠ NB consent file`, `⚠ NB stopped` (see `.neurobrain/host.log`). The menu lists saved, queued, failed, dropped and read-error counts.
+The menu bar shows `● NB recording` only while the host reports it. Other states: `NB paused`, `NB no apps allowed`, `⚠ NB cannot read windows`, `⚠ NB consent file`, `⚠ NB stopped` (see `.neurobrain/host.log`). The menu lists saved, queued, failed, dropped and read-error counts.
 
 5. Ask questions through a second chat server on another port, because the demo uses 8766. Set `NEUROBRAIN_CHAT_KEY` first.
 
@@ -225,9 +225,15 @@ PYTHONPATH=src python3 -m neurobrain consent pause
 ```
 
 ```bash
+PYTHONPATH=src python3 -m neurobrain consent revoke com.apple.Notes
+```
+
+```bash
 PYTHONPATH=src python3 -m neurobrain --db .neurobrain/observations.sqlite3 forget-app com.apple.Notes --preview
 ```
 
-7. Permission check (G8): turn the permission off in System Settings, quit and reopen the app. It must show `⚠ NB stopped`, and the log must say the capture was refused.
+The preview deletes nothing. To delete, run the same command with `--confirm` and the preview token in place of `--preview`.
+
+7. Permission check (G8): turn the permission off in System Settings, quit and reopen the app. It must show `⚠ NB stopped`, and the log must say the capture was refused. If permission is removed while the app is running, it pauses instead; after granting it again, quit, reopen and choose Resume.
 
 Limits: only the front window of an allowed app, read by OCR; text over 6,000 characters is not saved; private-window and banking detection uses title words only.

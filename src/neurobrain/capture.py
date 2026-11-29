@@ -113,7 +113,12 @@ class CaptureLoop:
             saved += took
             with self.lock:
                 if not self.queue or self.queue[0] is not capture:
-                    continue  # dropped from the full queue while it was being stored
+                    # Pushed out of the full queue while it was being stored.
+                    if took:
+                        self.dropped -= 1
+                        key = (capture.bundle_id, capture.window_id)
+                        self.last_hash.setdefault(key, digest(capture.text))
+                    continue
                 if error:
                     self.attempts += 1
                     if self.attempts < ATTEMPTS:

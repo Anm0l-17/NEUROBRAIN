@@ -2,11 +2,17 @@
 // bundle ID. Usage: open Stub.app --args "Window Title" /absolute/path/to/fixture.txt
 import AppKit
 
+@MainActor final class CloseQuits: NSObject, NSApplicationDelegate {
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+}
+
 @main struct StubApp {
     @MainActor static func main() {
         let args = CommandLine.arguments
         let app = NSApplication.shared
         app.setActivationPolicy(.regular)
+        let delegate = CloseQuits()
+        app.delegate = delegate
         let window = NSWindow(contentRect: NSRect(x: 200, y: 200, width: 900, height: 500),
                               styleMask: [.titled, .closable], backing: .buffered, defer: false)
         window.title = args.count > 1 ? args[1] : "Fixture"

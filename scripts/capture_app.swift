@@ -6,6 +6,8 @@ import CoreGraphics
 @MainActor final class Host: NSObject, NSApplicationDelegate {
     let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     let counts = NSMenuItem(title: "Not started", action: nil, keyEquivalent: "")
+    // Why capture was refused or stopped; kept until Resume.
+    let reason = NSMenuItem(title: "", action: nil, keyEquivalent: "")
     var child: Process?
     var buffer = Data()
 
@@ -27,6 +29,8 @@ import CoreGraphics
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let menu = NSMenu()
+        reason.isHidden = true
+        menu.addItem(reason)
         menu.addItem(counts)
         menu.addItem(.separator())
         for (title, action) in [("Pause", #selector(pause)), ("Resume", #selector(resume)), ("Quit", #selector(quit))] {
@@ -74,17 +78,23 @@ import CoreGraphics
             let line = Data(buffer[buffer.startIndex..<end])
             buffer = Data(buffer[buffer.index(after: end)...])
             guard let status = try? JSONSerialization.jsonObject(with: line) as? [String: Any] else { continue }
-            if let reason = status["refused"] as? String {
-                counts.title = reason
+            if let refused = status["refused"] as? String {
+                explain(refused)
                 continue
             }
             guard let state = status["state"] as? String else { continue }
             let titles = ["recording": "● NB recording", "paused": "NB paused",
-                          "consent-error": "⚠ NB consent file", "nothing-allowed": "NB no apps allowed"]
+                          "consent-error": "⚠ NB consent file", "nothing-allowed": "NB no apps allowed",
+                          "cannot-read": "⚠ NB cannot read windows"]
             item.button?.title = titles[state] ?? "⚠ NB \(state)"
             counts.title = ["saved", "queued", "failed", "dropped", "read_errors"]
                 .map { "\($0) \(status[$0] as? Int ?? 0)" }.joined(separator: " · ")
         }
+    }
+
+    func explain(_ text: String) {
+        reason.title = text
+        reason.isHidden = text.isEmpty
     }
 
     // Never leaves "recording" on screen once the host has gone.
@@ -103,12 +113,13 @@ import CoreGraphics
         } catch {
             // A pause that did not happen must not look like one: stop capture instead.
             child?.terminate()
-            counts.title = "Could not \(action); capture stopped"
+            explain("Could not \(action); capture stopped")
         }
     }
 
     @objc func pause() { consent("pause") }
     @objc func resume() {
+        explain("")
         consent("resume")
         if child == nil { start() }
     }

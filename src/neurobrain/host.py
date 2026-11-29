@@ -1,4 +1,5 @@
-"""The capture host: read the front window every two seconds, save on a second thread.
+"""The capture host: tick every two seconds, save on a second thread. The loop's
+five-second debounce means the front window is read every six seconds.
 
 Prints one JSON status line whenever the status changes, for the menu-bar app. Status
 lines and logs never hold window titles or captured text.
@@ -26,6 +27,7 @@ TICK = 2.0
 STATUS_FIELDS = ("state", "saved", "queued", "failed", "dropped", "read_errors")
 # Exit codes of scripts/window_probe.swift
 DENIED, NOT_NOW = 2, 3
+FAILING = 3  # reads that fail in a row before the state stops saying "recording"
 
 
 class PermissionLost(Exception):
@@ -98,6 +100,7 @@ class Host:
         self.store = store
         self.consent_path = consent_path
         self.read_errors = 0
+        self.failing = 0
         self.last = None
 
     def state(self):
@@ -106,16 +109,22 @@ class Host:
         consent = active_consent(self.consent_path)
         if consent is None:
             return "consent-error"
-        return "recording" if consent.allow - consent.deny else "nothing-allowed"
+        if not consent.allow - consent.deny:
+            return "nothing-allowed"
+        return "cannot-read" if self.failing >= FAILING else "recording"
 
     def step(self):
+        before = self.loop.last_read
         try:
             self.loop.tick()
+            if self.loop.last_read != before:
+                self.failing = 0
         except PermissionLost:
             pause(self.consent_path)
             refuse("Screen Recording permission was removed; capture is paused")
         except MemoryError:
             self.read_errors += 1
+            self.failing += 1
         self.report()
 
     def report(self):
@@ -145,6 +154,14 @@ def permitted(helper):
     return result.returncode == 0 and result.stdout.strip() == b"authorized"
 
 
+def exit_with(parent):
+    """End at once when the starting program goes, even in the middle of a read:
+    nothing may record without the indicator. SQLite rolls back an unfinished save."""
+    while os.getppid() == parent:
+        time.sleep(0.5)
+    os._exit(0)
+
+
 def save_forever(loop, stop):
     while not stop.wait(1):
         loop.drain()
@@ -157,6 +174,11 @@ def main(argv=None):
     parser.add_argument("--consent-file", type=Path, default=DEFAULT_PATH)
     parser.add_argument("--probe", type=Path, default=PROBE)
     args = parser.parse_args(argv)
+    # Read before anything slow. Process 1 means the starting program has already gone.
+    parent = os.getppid()
+    if parent == 1:
+        refuse("The program that started the capture host is gone")
+        return 2
     if not args.probe.is_file():
         refuse("The window probe is not built; run scripts/build_host.sh")
         return 2
@@ -184,10 +206,9 @@ def main(argv=None):
     stop = threading.Event()
     worker = threading.Thread(target=save_forever, args=(loop, stop), daemon=True)
     worker.start()
-    parent = os.getppid()
+    threading.Thread(target=exit_with, args=(parent,), daemon=True).start()
     try:
-        # Ends with the app that started it: nothing records without the indicator.
-        while os.getppid() == parent and worker.is_alive():
+        while worker.is_alive():
             started = time.monotonic()
             host.step()
             time.sleep(max(0.0, TICK - (time.monotonic() - started)))
