@@ -34,9 +34,12 @@ merge → GGUF → Q4_K_M route as the adapters.
 | 22 | Notion gate, 24 Nov | one fictional page | preview, save, answer, edit → v2, change → v3 | 5/5 PASS (single run) | `reports/demo_week/2026-11-24-hosted.md` |
 | 23 | Open WebUI gate, 24 Nov | 3 questions | Notion answer, OCR answer, no-evidence answer | 3/3 PASS | `reports/demo_week/2026-11-24-hosted.md` |
 | 24 | Extraction fact recall, locked pages | 4 pages, 46 facts, written before any fix ran | old code → final code | 39/46 → **45/46**; time 26.8 s → 34.8 s (+30%) | `reports/extraction_recall_v1/test_old.json`, `test_prompt_retry.json` |
-| 25 | Extraction fact recall, development pages | 7 pages, 79 facts (shaped the fix) | old code → final code | 70/79 → 79/79 | `reports/extraction_recall_v1/before.json`, `after.json` |
+| 25 | Extraction fact recall, development pages | 7 pages, 79 facts (shaped the fix) | old code → final code | 70/79 → 79/79; time 53.6 s → 56.6 s | `reports/extraction_recall_v1/before.json`, `after.json` |
 | 26 | Lifecycle fixtures F01–F11 | scripted; Notion and OCR simulated | final code | all pass | `reports/extraction_recall_v1/f01_f11_new.json` |
 | 27 | Automated tests | `python3 -m unittest discover -s tests` | commit `4237dc5` | **108 run, 0 failures, 13 skipped** (optional numpy, training libraries or pinned encoder missing) | `reports/final_evaluation/test_run_2026-11-29.txt` |
+| 28 | Admission model (negative) | own test 48 / LoCoMo test 1,198 | MLP vs logistic regression, average precision | trained on own data: own 0.730 vs **0.806**, LoCoMo 0.453 vs **0.531**; on LoCoMo + own: own 0.797 vs **0.851**, LoCoMo 0.584 vs **0.638**. Logistic regression wins every comparison | `reports/admission_v2/report.json` (`ours_only`, `combined`) |
+| 29 | Generator adapters (negative) | 9 hand-written cases; 6 new probes | base vs adapter, all criteria | local pilot 4/9 vs 7/9 (failed); Kaggle compact 6/9 vs 8/9 (failed, needed 9/9); new probes 4/6 vs 4/6 (not promoted) | `reports/generator_pilot_v1/RESULTS.md`, `reports/attribution_followup/RESULTS.md` |
+| 30 | Encoder hybrid cost | first question; process memory | hybrid on | +2.6 to 4.0 s on the first question; memory about 26 MB → 480–512 MB | `reports/hybrid_v1/README.md` |
 
 ## Notes
 
@@ -48,6 +51,5 @@ merge → GGUF → Q4_K_M route as the adapters.
 - **Live database at the time of writing.** A read-only backup on 29 Nov shows the book club page still at version 5,
   the same page the live check used, plus one new source saved on 29 Nov that the live check did not include.
 - **Single runs.** Rows 20–23 are single runs. A real network drop during a hosted write was not tested.
-- **Negative results** (admission MLP below logistic regression; generator adapters failing attribution) are in
-  `docs/Final_Report.md` §4.2–4.3 with their raw files (`reports/admission_v2/report.json`,
-  `reports/generator_pilot_v1/RESULTS.md`, `reports/compact_kaggle_v1/RESULTS.md`, `reports/attribution_followup/RESULTS.md`).
+- **Negative results** (rows 28–29) are discussed in `docs/Final_Report.md` §4.2–4.3. Training settings, row counts and
+  times for each selector are in the per-version READMEs and in `docs/Model_and_Data_Cards.md`.

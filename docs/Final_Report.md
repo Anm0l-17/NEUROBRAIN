@@ -1,11 +1,12 @@
 # NeuroBrain: a local-first personal memory assistant with cited evidence
 
-Minor project report. **Draft of 27 November 2026.**
+Minor project report. **Draft of 29 November 2026.**
 
 *[To fill in: author, roll number, department, guide, college. Required template and page limit not yet confirmed.]*
 
-*Status of this draft: updated 27 November with the citation selector v3 results. Numbers cite the file they come
-from; the single evaluation table (`reports/Final_Evaluation_2026-11.md`) is still to be assembled.*
+*Status of this draft: updated 29 November with the final evaluation table, the selector v4 status and the final test
+count. Every number in this report appears in `reports/Final_Evaluation_2026-11.md` (cited below as "C2 row n"), which
+names the raw file behind it.*
 
 ---
 
@@ -24,6 +25,7 @@ answerable questions from 96/181 (unmodified model, same serving route) to 140/1
 0.870, and passed. It still tends to cite an outdated line when a page records a change. A third version, trained to
 prefer the current value, was far better at this on sealed template examples (92/92 against 46/92) but passed only
 eight of its nine pre-set gate items, missing the one on a real page (5 of 8), so the second version stays in use.
+A fourth version, trained on examples written by a larger model (distillation), has its data ready but is not yet trained.
 
 Two other training efforts gave negative results: a small model that scores which text is worth remembering did
 not beat logistic regression, and a small generator fine-tune failed its attribution tests. Both are reported.
@@ -171,8 +173,9 @@ near-miss fixtures, and no errors.
 | v1 | 3,000 (36%) | 375, 7,208 s | **Failed**: refused too often |
 | v2 | 2,808 (20%) | 351, 7,944 s | **Passed**, deployed |
 | v3 | 3,676 (19.9%) | 459, 13,445 s | **Failed** one of nine items; not deployed as default |
+| v4 | 4,449 (20.1%) | about 556 (estimate), not run | **Pending**: data built, not trained |
 
-**v1.** Abstain precision 0.571 (needed 0.85) and answerable exact 122/237, one row below the bar. It returned
+**v1.** Abstain precision 0.571 (needed 0.85) and answerable exact 122/237, one row below the bar. (C2 row 3.) It returned
 nothing on 90 of 237 answerable rows (`reports/selector_v1/README.md`). The cause was in the data: too many empty
 targets in the SQuAD share and no conversation-style evidence in training.
 
@@ -185,6 +188,17 @@ the original value, an absent attribute) so that the model cannot simply prefer 
 update set uses attribute families and names that never appear in training. Four further gate items cover current-value
 accuracy (at least 69/92), citing an outdated line (at most 28/115), the book club fixtures, and the counter-examples
 (`reports/selector_v3/README.md`). Results are in section 5.1.
+
+**v4** keeps v3's rows and settings and adds 773 training rows written by a larger model, an approach known as
+knowledge distillation. Claude Sonnet 5.5 (the "teacher") wrote 880 short conversation-style scenarios across eight domains,
+aimed at the shapes v3 still got wrong: one old line holding two facts that are updated separately ("who collects
+the dues"), a current value that needs two lines, and near misses that mention the topic but not the value. A second
+Sonnet pass labelled every scenario blind (lines shuffled, no teacher labels) and only exact agreements were kept
+(850); an independent review then dropped 10 more, leaving 840 scenarios. The builder refuses any row that names a
+fact from the evaluation fixtures, and the sealed files are unchanged (`reports/selector_v4/README.md`). v4 will be
+judged by the same nine-item gate. **It had not been trained when this report was written**, so no v4 result is claimed
+(C2 row 13). Because the teacher rows were written after seeing v3's book-club misses, passing that item would be
+weaker evidence for v4 than for v3.
 
 ### 4.2 Memory admission model (negative result)
 
@@ -199,7 +213,7 @@ then layers 388 → 128 → 32 → 1. Data: 1,584 fictional records labelled and
 | LoCoMo + own | Own | 0.797 | **0.851** |
 | LoCoMo + own | LoCoMo | 0.584 | **0.638** |
 
-(`reports/admission_v2/report.json`.) More data helped the neural model, but logistic regression on the same
+(`reports/admission_v2/report.json`; C2 row 28.) More data helped the neural model, but logistic regression on the same
 embeddings won every comparison. The own-data splits come from only three template families, and the test sets are
 small. The model therefore only offers a preview score and **never decides what is saved**.
 
@@ -214,7 +228,7 @@ We also tried small LoRA adapters that write grounded answers while keeping trac
 | Same adapter, expanded instruction, 6 new probes | 4/6 | 4/6, with a new attribution error | Not promoted |
 
 (`reports/generator_pilot_v1/RESULTS.md`, `reports/compact_kaggle_v1/RESULTS.md`,
-`reports/attribution_followup/RESULTS.md`.) The sets are tiny and hand-written. We stopped here and made the product
+`reports/attribution_followup/RESULTS.md`; C2 row 29.) The sets are tiny and hand-written. We stopped here and made the product
 design avoid generated text altogether: the app quotes stored notes.
 
 ## 5. Evaluation
@@ -227,10 +241,10 @@ design avoid generated text altogether: the app quotes stored notes.
 | Adapter v1 (reference) | 0.739 | 107/181 (0.591) | 0.982 | 0.671 | 0 |
 | **Adapter v2** | **0.780** | **140/181 (0.773)** | 0.791 | 0.870 (87/100) | 0 |
 
-(`reports/selector_v2/README.md`.) v2 also passed 9/9 answerable and 6/6 near-miss fixtures. The precision margin is
+(`reports/selector_v2/README.md`; C2 rows 4–6.) v2 also passed 9/9 answerable and 6/6 near-miss fixtures. The precision margin is
 three rows. Conversation-style refusals are the weakest area, on a 30-row slice.
 
-**v3 against its nine-item gate** (`reports/selector_v3/README.md`). On the new 261-row sealed set it scored 114/142
+**v3 against its nine-item gate** (`reports/selector_v3/README.md`; C2 rows 7–12). On the new 261-row sealed set it scored 114/142
 answerable exact (v2: 112), abstain recall 0.908 and precision 0.923, with no errors. On the 267-row update set:
 
 | Model | Current value exact | Outdated line cited | Book club fixtures (dues) |
@@ -248,7 +262,7 @@ runs had none. The cause on the training machine was not established.
 ### 5.2 End-to-end spot check
 
 Twenty questions (13 answerable, 7 with no answer in the notes) about a fictional book club page saved from Notion,
-asked through the app on a copy of its database (`reports/live_check/README.md`). The questions were written after
+asked through the app on a copy of its database (`reports/live_check/README.md`; C2 rows 16–19). The questions were written after
 seeing the notes, so this is a regression check, not an unbiased score.
 
 | Selector | Notes as stored on 26 Nov | Same page, re-extracted with the final code |
@@ -266,7 +280,7 @@ there. The 27 November runs were repeated with identical citations.
 
 Two facts on the test page were never stored. Three causes were found in the model's output: text sent as escaped
 ASCII made "Café" come back as "Cafè"; quotes were rewritten; and sentences were skipped. After the fix
-(`reports/extraction_recall_v1/README.md`):
+(`reports/extraction_recall_v1/README.md`; C2 rows 24–26):
 
 | Set | Old code | Final code |
 |---|---|---|
@@ -280,10 +294,10 @@ including the vague-sentence case F07) passed; Notion and OCR are simulated in t
 ### 5.4 Retrieval
 
 On a fixed set of 16 answerable questions, stemming, stopword removal and the next-note rule raised "answering note in
-the top five" from 14/16 to 16/16, with 6/6 near misses still refused (`reports/retrieval_v1/README.md`). With extra
+the top five" from 14/16 to 16/16, with 6/6 near misses still refused (`reports/retrieval_v1/README.md`; C2 row 14). With extra
 distracting notes, one question still drops out.
 
-The encoder hybrid was **not better** (`reports/hybrid_v1/README.md`): equal on the fixed set and on the stored notes
+The encoder hybrid was **not better** (`reports/hybrid_v1/README.md`; C2 rows 15 and 30): equal on the fixed set and on the stored notes
 (15/20), worse on the re-extracted notes (15/20 against 17/20). It also adds a few seconds on the first question and
 raises memory from about 26 MB to about 500 MB. It is available but off.
 
@@ -292,15 +306,15 @@ raises memory from about 26 MB to about 500 MB. It is available but off.
 Hosted Supabase signed-in save, retry without duplication, search from a fresh process, isolation from a second user,
 and forgetting; screen OCR, including refusal when another app was in front; Notion preview, save, update and
 version replacement; and cited and no-evidence answers in Open WebUI all passed
-(`reports/demo_week/2026-11-24-hosted.md`). Each was a single run. A real network drop during a hosted write was not
+(`reports/demo_week/2026-11-24-hosted.md`; C2 rows 20–23). Each was a single run. A real network drop during a hosted write was not
 tested.
 
 ### 5.6 Software tests
 
-108 automated tests pass on the development Mac (26 November); some are skipped where the optional libraries are
-missing. They cover import policy, versioning, exact spans, forgetting, citation checks, the chat bridge, retrieval
-and extraction handling, mostly with stand-ins for the models. **[Final count to be recorded on the submitted
-code.]**
+On the submitted code, 108 automated tests ran with no failures; 13 were skipped because optional libraries (numpy,
+the training libraries or the pinned encoder) were missing on the development Mac (C2 row 27,
+`reports/final_evaluation/test_run_2026-11-29.txt`). They cover import policy, versioning, exact spans, forgetting,
+citation checks, the chat bridge, retrieval and extraction handling, mostly with stand-ins for the models.
 
 ## 6. Limitations
 
@@ -323,6 +337,17 @@ cut-off; per-passage forgetting and forensic deletion; a larger independently wr
 abstention check for extraction; an admission model on independently sourced data; and, only after measured need,
 parametric adaptation with attack-based unlearning tests. Generator fine-tuning, Titans/Mamba-style memory and skill
 synthesis remain research directions.
+
+**Training and scoring selector v4** is the next step: deploy it, score it against the unchanged nine-item gate, and
+make it the default only if every item passes.
+
+**Weight-space programming.** A November 2026 blog post from MIT [S8] reports that frontier language models can read
+and directly edit the weights of a small network from a plain-language goal, with no gradient descent. It is a blog
+post, not peer reviewed, and we did not test it. It is relevant here in two ways. It is a possible alternative to
+distillation for fixing a narrow fault such as v3's outdated-line choice, by editing the selector instead of
+retraining it. And it sharpens the case for our design choice: if a model's weights can be edited this directly, facts
+kept outside the weights, with quotes, versions and deletion receipts, remain the part a user can inspect and remove.
+Any such edit would still have to pass the same sealed gate.
 
 ## 8. Conclusion
 
@@ -368,3 +393,6 @@ Datasets and methods used directly *(not part of the verified review; check thes
 - [S5] Dettmers et al. QLoRA: Efficient Finetuning of Quantized LLMs. NeurIPS, 2023.
 - [S6] Wang et al. MiniLM: Deep Self-Attention Distillation for Task-Agnostic Compression of Pre-Trained Transformers. NeurIPS, 2020.
 - [S7] Maharana et al. Evaluating Very Long-Term Conversational Memory of LLM Agents (LoCoMo). ACL, 2024.
+- [S8] Takehi, Teoh, Zhang and Khattab. Sparks of Weight-Space Programming: LLMs can natively read & write neural
+  network weights. Blog post, MIT, November 2026. https://rikiyat.github.io/blog/weight-space-programming/
+  (not peer reviewed).
