@@ -1,6 +1,7 @@
 """Which windows may be captured: an opt-in allowlist, and deny rules that always win."""
 
 import json
+import unicodedata
 from pathlib import Path
 
 from .core import MemoryError
@@ -27,6 +28,21 @@ def _normalise(value):
     return value.strip().casefold()
 
 
+def _plain_title(title):
+    """Fold fullwidth letters, accents and invisible characters before matching words."""
+    folded = unicodedata.normalize("NFKD", title).casefold()
+    return "".join(
+        c for c in folded if unicodedata.category(c) not in {"Mn", "Cf"}
+    ).strip()
+
+
+def _unique_keys(pairs):
+    # json keeps only the last copy of a repeated key, which could drop deny entries.
+    if len(pairs) != len(dict(pairs)):
+        raise ValueError("repeated key")
+    return dict(pairs)
+
+
 class Consent:
     def __init__(self, allow=(), deny=()):
         self.allow = frozenset(map(_normalise, allow))
@@ -36,7 +52,9 @@ class Consent:
     def load(cls, path=DEFAULT_PATH):
         """Read {"allow": [...], "deny": [...]}. No file means nothing is allowed."""
         try:
-            data = json.loads(Path(path).read_text(encoding="utf-8"))
+            data = json.loads(
+                Path(path).read_text(encoding="utf-8"), object_pairs_hook=_unique_keys
+            )
         except FileNotFoundError:
             return cls()
         except (OSError, ValueError, RecursionError) as exc:
@@ -56,8 +74,10 @@ class Consent:
         return cls(**data)
 
     def allows(self, bundle_id, title):
-        bundle, title = _normalise(bundle_id), _normalise(title)
         # A window that cannot be identified cannot be checked, so it is refused.
+        if not (isinstance(bundle_id, str) and isinstance(title, str)):
+            return False
+        bundle, title = _normalise(bundle_id), _plain_title(title)
         if not bundle or not title or bundle in self.deny:
             return False
         if any(word in title for word in DENIED_TITLE_WORDS):

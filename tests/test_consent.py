@@ -47,6 +47,9 @@ class ConsentTests(unittest.TestCase):
             "PRIVATE BROWSING",
             "Fixture NetBanking",
             "Fixture Bank - Accounts",
+            "\uff42\uff41\uff4e\uff4b statement",
+            "Fixture ba\u200bnk",
+            "PR\u0130VATE browsing",
         ):
             with self.subTest(title=title):
                 self.assertFalse(consent.allows(BROWSER, title))
@@ -55,6 +58,9 @@ class ConsentTests(unittest.TestCase):
         consent = Consent(allow=[NOTES, "", "  "])
         self.assertFalse(consent.allows("", "Lab Kettle Schedule"))
         self.assertFalse(consent.allows(NOTES, "  "))
+        self.assertFalse(consent.allows(NOTES, "\u200b"))
+        self.assertFalse(consent.allows(NOTES, None))
+        self.assertFalse(consent.allows(None, "Lab Kettle Schedule"))
 
     def test_missing_file_allows_nothing(self):
         consent = Consent.load(self.path)
@@ -69,6 +75,7 @@ class ConsentTests(unittest.TestCase):
             '{"allow": "com.apple.Notes"}',
             '{"allow": [1]}',
             '{"allow": [], "denny": []}',
+            '{"allow": ["a"], "deny": ["a"], "deny": []}',
         ):
             with self.subTest(content=content), self.assertRaises(MemoryError):
                 self.load(content)
