@@ -5,6 +5,7 @@ tests and on the real window probe later. Nothing here touches the database.
 Allowed text is redacted here, before it is hashed, queued or stored.
 """
 
+import threading
 from collections import deque
 from dataclasses import dataclass, replace
 
@@ -39,6 +40,9 @@ class CaptureLoop:
         self.attempts = 0  # failed saves of the item at the head of the queue
         self.last_read = None
         self.last_hash = {}
+        # tick() and drain() may run on different threads. Never held while reading
+        # or storing, which are slow.
+        self.lock = threading.Lock()
 
     def tick(self):
         """Read once if the debounce interval has passed; queue only changed, allowed text."""
@@ -63,15 +67,16 @@ class CaptureLoop:
         )
         key = (capture.bundle_id, capture.window_id)
         text_hash = digest(capture.text)
-        if self.last_hash.get(key) == text_hash:
-            return False
-        if len(self.queue) >= self.limit:
-            # shortcut: drops the oldest capture and counts it; the queue is not persisted, upgrade if captures must survive a crash
-            self._forget(self.queue.popleft())
-            self.attempts = 0
-            self.dropped += 1
-        self.last_hash[key] = text_hash
-        self.queue.append(capture)
+        with self.lock:
+            if self.last_hash.get(key) == text_hash:
+                return False
+            if len(self.queue) >= self.limit:
+                # shortcut: drops the oldest capture and counts it; the queue is not persisted, upgrade if captures must survive a crash
+                self._forget(self.queue.popleft())
+                self.attempts = 0
+                self.dropped += 1
+            self.last_hash[key] = text_hash
+            self.queue.append(capture)
         return True
 
     def _forget(self, capture):
@@ -89,25 +94,30 @@ class CaptureLoop:
         ATTEMPTS times over successive calls, then the item is dropped and counted.
         """
         saved = 0
-        while self.queue:
+        while True:
             consent = self.consent()
-            if consent is None:
-                break
-            capture = self.queue[0]
-            if not consent.allows(capture.bundle_id, capture.title):
-                self._forget(self.queue.popleft())
-                self.attempts = 0
-                continue
+            with self.lock:
+                if consent is None or not self.queue:
+                    return saved
+                capture = self.queue[0]
+                if not consent.allows(capture.bundle_id, capture.title):
+                    self._forget(self.queue.popleft())
+                    self.attempts = 0
+                    continue
             try:
-                if self.store(capture) is False:
-                    break
+                took, error = self.store(capture) is not False, False
             except Exception:  # a failing item must not stop the host
-                self.attempts += 1
-                if self.attempts < ATTEMPTS:
-                    break
-                self.failed += 1
-            else:
-                saved += 1
-            self.queue.popleft()
-            self.attempts = 0
-        return saved
+                took, error = False, True
+            if not (took or error):
+                return saved
+            saved += took
+            with self.lock:
+                if not self.queue or self.queue[0] is not capture:
+                    continue  # dropped from the full queue while it was being stored
+                if error:
+                    self.attempts += 1
+                    if self.attempts < ATTEMPTS:
+                        return saved
+                    self.failed += 1
+                self.queue.popleft()
+                self.attempts = 0

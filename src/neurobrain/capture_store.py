@@ -14,6 +14,7 @@ class CaptureStore:
         self.notes_root = notes_root
         self.consent = consent
         self.extractor = extractor
+        self.saved = 0
 
     def __call__(self, capture):
         try:
@@ -45,5 +46,8 @@ class CaptureStore:
         if consent is None or not consent.allows(capture.bundle_id, capture.title):
             return False
         with MemoryStore(self.db, self.notes_root) as store:
-            store.import_observation(capture.text, extraction, app=capture.bundle_id)
+            result = store.import_observation(
+                capture.text, extraction, app=capture.bundle_id
+            )
+        self.saved += not result["duplicate"]
         return True
