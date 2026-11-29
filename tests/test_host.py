@@ -306,6 +306,9 @@ class ThreadedQueueTests(unittest.TestCase):
                     (len(loop.queue), loop.attempts, loop.failed, loop.dropped),
                     (0, 0, 0, int(error)),
                 )
+                # The same text again: queued only if it was never saved.
+                self.tick(loop, "slow", 1)
+                self.assertEqual(len(loop.queue), int(error))
 
 
 if __name__ == "__main__":
