@@ -28,6 +28,7 @@ class PageIdTests(unittest.TestCase):
         for link in (
             f"https://www.notion.so/cafe-Live-notes-{bare}?source=copy_link",
             f"https://www.notion.so/{bare}#heading",
+            f"https://www.notion.so/ws/{'a' * 32}?v={'b' * 32}&p={bare}&pm=s",
             bare,
             PAGE,
             PAGE.upper(),
@@ -154,6 +155,18 @@ class ControlTests(unittest.TestCase):
                 self.control.save_page("yes")
         with self.assertRaisesRegex(MemoryError, "window name"):
             self.control.save_screen("  ")
+
+    def test_failed_practice_switch_keeps_the_chat(self):
+        self.db.write_bytes(b"not a database")
+        with (
+            patch.object(self.control, "start_chat") as start,
+            patch.object(self.control, "stop_chat"),
+        ):
+            self.control.chat = object()
+            with self.assertRaises(Exception):
+                self.control.set_practice(True)
+        start.assert_called_once()
+        self.assertFalse(self.control.practice)
 
     def test_practice_uses_a_copy_and_leaves_the_real_memory_alone(self):
         self.save_fixture(self.db)

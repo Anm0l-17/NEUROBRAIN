@@ -19,7 +19,10 @@ def page_id(link):
     """The page ID from a Notion link, a bare 32-character ID or a dashed UUID."""
     if link is None or not link.strip():
         raise MemoryError("Paste the Notion page link first.")
-    path = re.split(r"[?#]", link.strip())[0].lower()
+    link = link.strip()
+    # A page opened as a peek from a database names the page in "p=", after the database.
+    peek = re.search(r"[?&]p=([0-9a-fA-F-]{32,36})", link)
+    path = (peek.group(1) if peek else re.split(r"[?#]", link)[0]).lower()
     found = re.findall(
         r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", path
     ) or re.findall(r"(?<![0-9a-f])[0-9a-f]{32}(?![0-9a-f])", path)

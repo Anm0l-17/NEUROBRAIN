@@ -179,7 +179,7 @@ class Control:
             raise MemoryError("Type the VS Code window name first.")
         self._save_settings(window=title)
         try:
-            result = self._observe(["--screen-title", title])
+            result = self._observe([f"--screen-title={title}"])
         except MemoryError:
             self._sound("Basso")
             raise
@@ -229,13 +229,16 @@ class Control:
     def set_practice(self, on):
         restart = self.chat is not None
         self.stop_chat()
-        if on:
-            self._copy_live()
-        else:
-            self._remove_practice()
-        self._save_settings(practice=on)
-        if restart:
-            self.start_chat()
+        try:
+            if on:
+                self._copy_live()
+            else:
+                self._remove_practice()
+            self._save_settings(practice=on)
+        finally:
+            # A failed switch must not leave Open WebUI without its chat.
+            if restart:
+                self.start_chat()
         return {"practice": on}
 
 
