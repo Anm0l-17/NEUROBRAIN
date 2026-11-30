@@ -13,7 +13,15 @@ from urllib.parse import parse_qs, urlsplit
 from .core import MemoryError, MemoryStore
 
 
-def create_server(db: Path, notes_root: Path, port: int = 8765) -> HTTPServer:
+def create_server(
+    db: Path, notes_root: Path, port: int = 8765, control=None
+) -> HTTPServer:
+    """With `control` (the NeuroBrain app), also serves status, Notion, screen and
+    practice routes, and follows the app's current database."""
+
+    def store():
+        return MemoryStore(control.db if control else db, notes_root)
+
     token = secrets.token_urlsafe(32)
     page = (
         Path(__file__)
@@ -22,7 +30,7 @@ def create_server(db: Path, notes_root: Path, port: int = 8765) -> HTTPServer:
         .replace("__TOKEN__", token)
     )
     # Fail before binding if the store cannot initialize.
-    with MemoryStore(db, notes_root):
+    with store():
         pass
 
     class Handler(BaseHTTPRequestHandler):
@@ -90,17 +98,19 @@ def create_server(db: Path, notes_root: Path, port: int = 8765) -> HTTPServer:
                 return
             query = parse_qs(url.query)
             try:
-                with MemoryStore(db, notes_root) as store:
-                    if url.path == "/api/sources":
-                        result = store.sources()
+                with store() as memory:
+                    if control and url.path == "/api/status":
+                        result = control.status()
+                    elif url.path == "/api/sources":
+                        result = memory.sources()
                     elif url.path == "/api/search":
-                        result = store.ask(query.get("q", [""])[0])
+                        result = memory.ask(query.get("q", [""])[0])
                     elif url.path == "/api/hybrid":
                         from .semantic import hybrid_search, load_encoder
 
                         encoder, model_error = load_encoder()
                         evidence, mode = hybrid_search(
-                            store, query.get("q", [""])[0], encoder
+                            memory, query.get("q", [""])[0], encoder
                         )
                         result = {
                             "mode": mode,
@@ -108,9 +118,9 @@ def create_server(db: Path, notes_root: Path, port: int = 8765) -> HTTPServer:
                             "evidence": evidence,
                         }
                     elif url.path == "/api/inspect":
-                        result = store.inspect(query.get("id", [""])[0])
+                        result = memory.inspect(query.get("id", [""])[0])
                     elif url.path == "/api/preview":
-                        result = store.preview_forget(query.get("id", [""])[0])
+                        result = memory.preview_forget(query.get("id", [""])[0])
                     else:
                         self.send(404, {"error": "Unknown route."})
                         return
@@ -137,16 +147,37 @@ def create_server(db: Path, notes_root: Path, port: int = 8765) -> HTTPServer:
                     isinstance(v, str) for v in payload.values()
                 ):
                     raise MemoryError("Request fields must be text.")
-                with MemoryStore(db, notes_root) as store:
+                # App actions run without an open store: a save is a separate process,
+                # and practice mode swaps the database file.
+                actions = control and {
+                    "/api/notion/connect": lambda: control.connect(
+                        payload.get("token", ""), payload.get("link", "")
+                    ),
+                    "/api/notion/save": lambda: control.save_page(
+                        payload.get("confirm", "")
+                    ),
+                    "/api/screen/save": lambda: control.save_screen(
+                        payload.get("title", "")
+                    ),
+                    "/api/practice": lambda: control.set_practice(
+                        payload.get("on") == "yes"
+                    ),
+                    "/api/chat/restart": lambda: control.start_chat()
+                    or control.status(),
+                }
+                if actions and self.path in actions:
+                    self.send(200, actions[self.path]())
+                    return
+                with store() as memory:
                     if self.path == "/api/import":
                         relative = Path(payload.get("path", ""))
                         if relative.is_absolute():
                             raise MemoryError(
                                 "Select a path relative to the allowed notes directory."
                             )
-                        result = store.import_note(store.policy.root / relative)
+                        result = memory.import_note(memory.policy.root / relative)
                     elif self.path == "/api/forget":
-                        result = store.forget(
+                        result = memory.forget(
                             payload.get("id", ""), payload.get("preview_token", "")
                         )
                     else:

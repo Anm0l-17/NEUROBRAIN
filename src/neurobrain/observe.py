@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import re
 import select
 import sqlite3
 import sys
@@ -12,6 +13,21 @@ from uuid import UUID
 
 from .cloud import request, setting
 from .core import MemoryError, MemoryStore, NotePolicy, digest, now
+
+
+def page_id(link):
+    """The page ID from a Notion link, a bare 32-character ID or a dashed UUID."""
+    if link is None or not link.strip():
+        raise MemoryError("Paste the Notion page link first.")
+    path = re.split(r"[?#]", link.strip())[0].lower()
+    found = re.findall(
+        r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", path
+    ) or re.findall(r"(?<![0-9a-f])[0-9a-f]{32}(?![0-9a-f])", path)
+    if not found:
+        raise MemoryError(
+            "That link has no Notion page ID. In Notion use ••• then Copy link."
+        )
+    return str(UUID(found[-1]))
 
 
 def notion_text(page):
@@ -132,7 +148,8 @@ def main(argv=None):
     args = parser.parse_args(argv)
     try:
         screen = None
-        if args.file:
+        # "is not None": an empty --notion-page "" must not fall through to screen capture.
+        if args.file is not None:
             path = args.file.expanduser().absolute()
             if path.suffix.lower() != ".md" or any(
                 p.startswith(".") for p in path.parts
@@ -143,8 +160,8 @@ def main(argv=None):
 
             def read():
                 return policy.read(path)[1]
-        elif args.notion_page:
-            ref = str(UUID(args.notion_page))
+        elif args.notion_page is not None:
+            ref = page_id(args.notion_page)
             app, route = "Notion", "page-api"
 
             def read():
