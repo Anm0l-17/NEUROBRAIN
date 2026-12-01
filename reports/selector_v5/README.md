@@ -5,6 +5,12 @@ been scored, no teacher row exists and nothing has been trained.**
 
 Rule: [`PASS_RULE.md`](PASS_RULE.md). Verdict: [`../selector_v3/verdict_v5.py`](../selector_v3/verdict_v5.py).
 
+## Terms of use
+
+On 2 December 2026 the user said they had read Anthropic's terms, and, asked again after being shown the consumer
+terms' clause on training models, answered "Yes, allowed". This is the user's own conclusion, not a legal opinion from
+this project's tools. It covers v4 and v5.
+
 ## The new sealed test: model part
 
 | Step | Model | Rows |
