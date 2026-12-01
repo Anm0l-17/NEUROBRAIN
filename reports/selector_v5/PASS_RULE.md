@@ -27,7 +27,7 @@ v5 replaces v4 as the demo model **only if it passes** and, against v4, **all** 
 | Outdated lines cited (check 7) | 2 of 115 | at most 2 |
 | Book club exactly right (check 8) | 6 of 8 | at least 6 |
 | Dues exactly right (check 8) | 2 of 2 | at least 2 |
-| New sealed test, questions exactly right | later commit | at least v4's count |
+| New sealed test, questions exactly right | 131 of 150 | at least 131 |
 
 "Matches v4's book club and dues counts" means **at least** those counts (confirmed by the user, 2 December).
 

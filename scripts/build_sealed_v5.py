@@ -4,7 +4,7 @@ Run each as: uv run --no-project --with pyarrow python scripts/build_sealed_v5.p
   check FILE.csv                  problems in one team member's file
   blind ROWS OUT.jsonl            unlabelled copy, lines shuffled and lettered, for the blind labeller
   compare ROWS LABELS [AGREED]    rows the labeller disagrees on; optionally save the agreed ones
-  build                           team CSVs + model_rows.jsonl -> eval_new_sealed.jsonl and its sha256
+  build                           team CSVs, opus_rows.jsonl, model_rows.jsonl -> eval_new_sealed.jsonl, sha256
 ROWS is a team CSV or a jsonl of scenarios in data/selector_v4/teacher_rows.jsonl's schema.
 """
 
@@ -26,11 +26,12 @@ from build_selector_v4 import BANNED  # noqa: E402  (fixture facts and the updat
 DIR = ROOT / "data/selector_v5"
 TEAM = [DIR / f"team/member{n}.csv" for n in range(1, 5)]
 MODEL = DIR / "model_rows.jsonl"
+OPUS = DIR / "opus_rows.jsonl"
 OUT = DIR / "eval_new_sealed.jsonl"
 # kind: (fewest, most lines to cite, needs an outdated line)
 KINDS = {"direct": (1, 1, False), "several": (2, 3, False), "update": (1, 2, True),
          "original": (1, 2, False), "change": (2, 3, False), "none": (0, 0, False)}
-PER_MEMBER, PER_MODEL = 2, 17  # rows of each kind: 4 x 12 team + 102 model = 150
+PER_MEMBER, PER_OUTSIDE, PER_MODEL = 2, 8, 17  # per kind: 4 x 2 team (or Opus) + 17 Haiku = 25, 150 in all
 SEED = 53
 COLUMNS = ["kind", "question", "line1", "line2", "line3", "line4", "line5", "answer", "outdated"]
 
@@ -79,12 +80,12 @@ def load(path):
 def seen_before():
     """Every question and evidence line any earlier split or teacher file used."""
     questions, lines = set(), set()
-    for version in (1, 2, 3, 4):
-        for path in sorted((ROOT / f"data/selector_v{version}").glob("*.jsonl")):
-            for r in load(path):
-                questions.add(norm(r["question"]))
-                lines.update(norm(e["text"]) for e in r["evidence"]) if "evidence" in r else \
-                    lines.update(map(norm, r["lines"]))
+    v5 = [DIR / n for n in ("train.jsonl", "dev.jsonl", "teacher_rows.jsonl")]  # not model_rows: they are the test
+    paths = [q for v in (1, 2, 3, 4) for q in sorted((ROOT / f"data/selector_v{v}").glob("*.jsonl"))]
+    for path in paths + [q for q in v5 if q.exists()]:
+        for r in load(path):
+            questions.add(norm(r["question"]))
+            lines.update(norm(t) for t in ([e["text"] for e in r["evidence"]] if "evidence" in r else r["lines"]))
     return questions, lines
 
 
@@ -153,12 +154,12 @@ def compare(rows, labels):
 
 
 def build():
+    """Per kind: 17 Haiku rows, plus 8 that come from the team files first and Claude Opus rows for the rest."""
     seen = seen_before()
-    missing = [p.name for p in [*TEAM, MODEL] if not p.exists()]
-    if missing:
-        sys.exit(f"Missing: {', '.join(missing)}")
+    if not MODEL.exists():
+        sys.exit(f"Missing: {MODEL.name}")
     chosen, found, asked = [], [], set()
-    for path in TEAM:
+    for path in (p for p in TEAM if p.exists()):  # any team file that arrived; Opus fills the gap
         rows, bad = team_rows(path, seen)
         found += bad
         for r in rows:
@@ -168,18 +169,24 @@ def build():
             chosen.append(("team", r))
     if found:
         sys.exit("\n".join(found))
-    pool = load(MODEL)
-    random.Random(SEED).shuffle(pool)
-    count = Counter()
-    for r in pool:
-        if count[r.get("kind")] < PER_MODEL and not problems(r, seen) and norm(r["question"]) not in asked \
-                and r.get("verifier_gold") == r["gold"]:  # both model passes cited the same lines
-            count[r["kind"]] += 1
-            asked.add(norm(r["question"]))
-            chosen.append(("model", r))
-    short = {k: PER_MODEL - count[k] for k in KINDS if count[k] < PER_MODEL}
+
+    def fill(path, who, count, quota):  # rows both model passes labelled the same way, in a seeded order
+        pool = load(path) if path.exists() else []
+        random.Random(SEED).shuffle(pool)
+        for r in pool:
+            if count[r.get("kind")] < quota and not problems(r, seen) and norm(r["question"]) not in asked \
+                    and r.get("verifier_gold") == r["gold"]:
+                count[r["kind"]] += 1
+                asked.add(norm(r["question"]))
+                chosen.append((who, r))
+
+    outside, haiku = Counter(r["kind"] for _, r in chosen), Counter()
+    fill(OPUS, "opus", outside, PER_OUTSIDE)
+    fill(MODEL, "haiku", haiku, PER_MODEL)
+    short = {k: (PER_OUTSIDE - outside[k], PER_MODEL - haiku[k]) for k in KINDS
+             if outside[k] < PER_OUTSIDE or haiku[k] < PER_MODEL}
     if short:
-        sys.exit(f"Not enough usable model rows, short by: {short}")
+        sys.exit(f"Not enough usable rows, short by (team or Opus, Haiku): {short}")
     rng = random.Random(SEED)
     out = [render(rng, f"new_{who}_{r['kind']}", r["question"], r["lines"], range(5), set(r["gold"]), r["stale"])
            for who, r in chosen]

@@ -6,6 +6,7 @@ import json
 import sys
 import tempfile
 import unittest
+from collections import Counter
 from pathlib import Path
 from unittest import mock
 
@@ -74,7 +75,7 @@ class SealedTestV5(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             d = Path(directory)
             team = [d / f"member{n}.csv" for n in range(1, 5)]
-            for n, path in enumerate(team):
+            for n, path in enumerate(team[:2]):  # two members' files arrived; Opus covers the other two
                 with path.open("w", newline="") as f:
                     w = csv.writer(f)
                     w.writerow("kind,question,line1,line2,line3,line4,line5,answer,outdated".split(","))
@@ -84,22 +85,30 @@ class SealedTestV5(unittest.TestCase):
                             w.writerow([kind, r["question"], *r["lines"],
                                         " ".join(str(g + 1) for g in r["gold"]) or "none",
                                         " ".join(str(s + 1) for s in r["stale"])])
-            model = [scenario(k, f"m-{k}-{i}") for k in b.KINDS for i in range(b.PER_MODEL + 3)]
-            rows = d / "model_rows.jsonl"
-            rows.write_text("".join(json.dumps(r | {"verifier_gold": r["gold"]}) + "\n" for r in model))
+
+            def pool(name, per):
+                path = d / name
+                rows = [scenario(k, f"{name}-{k}-{i}") for k in b.KINDS for i in range(per)]
+                path.write_text("".join(json.dumps(r | {"verifier_gold": r["gold"]}) + "\n" for r in rows))
+                return path, rows
+
+            haiku, haiku_rows = pool("haiku", b.PER_MODEL + 3)
+            opus, _ = pool("opus", 6)
             out = d / "eval_new_sealed.jsonl"
-            with mock.patch.multiple(b, TEAM=team, MODEL=rows, OUT=out):
+            with mock.patch.multiple(b, TEAM=team, MODEL=haiku, OPUS=opus, OUT=out):
                 b.build()
                 first = out.read_bytes()
                 b.build()
                 self.assertEqual(out.read_bytes(), first)
                 built = [json.loads(line) for line in first.decode().splitlines()]
                 self.assertEqual(len(built), 150)
+                who = Counter(r["source"].split("_")[1] for r in built)
+                self.assertEqual(who, {"team": 24, "opus": 24, "haiku": 102})
                 for r in built:
                     self.assertEqual(len(r["evidence"]), 5)
-                    kind = r["source"].rsplit("_", 1)[1]
-                    self.assertEqual(len(r["target"]), b.KINDS[kind][0])
-                rows.write_text("".join(json.dumps(r | {"verifier_gold": r["gold"]}) + "\n" for r in model[1:]))
+                    self.assertEqual(len(r["target"]), b.KINDS[r["source"].rsplit("_", 1)[1]][0])
+                haiku.write_text("".join(json.dumps(r | {"verifier_gold": r["gold"]}) + "\n"
+                                         for r in haiku_rows[1:]))
                 team[0].write_text(team[0].read_text().replace("t0-direct-0 number 1", "t0 changed"))
                 with self.assertRaisesRegex(SystemExit, "frozen"):
                     b.build()
@@ -107,7 +116,10 @@ class SealedTestV5(unittest.TestCase):
                 with self.assertRaisesRegex(SystemExit, "frozen"):
                     b.build()
                 self.assertEqual(out.read_bytes(), first)
-
+                opus.write_text("")  # and too few rows is refused, not padded
+                out.unlink()
+                with self.assertRaisesRegex(SystemExit, "Not enough"):
+                    b.build()
 
 if __name__ == "__main__":
     unittest.main()
