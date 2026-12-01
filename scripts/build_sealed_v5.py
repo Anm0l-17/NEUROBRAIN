@@ -1,0 +1,201 @@
+"""Build and freeze the v5 sealed test (reports/selector_v5/PASS_RULE.md, section 3).
+
+Run each as: uv run --no-project --with pyarrow python scripts/build_sealed_v5.py ...
+  check FILE.csv                  problems in one team member's file
+  blind ROWS OUT.jsonl            unlabelled copy, lines shuffled and lettered, for the blind labeller
+  compare ROWS LABELS [AGREED]    rows the labeller disagrees on; optionally save the agreed ones
+  build                           team CSVs + model_rows.jsonl -> eval_new_sealed.jsonl and its sha256
+ROWS is a team CSV or a jsonl of scenarios in data/selector_v4/teacher_rows.jsonl's schema.
+"""
+
+import csv
+import hashlib
+import json
+import random
+import re
+import sys
+from collections import Counter
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+from build_selector_data import MAX_LINE, render  # noqa: E402  (same row format as v3)
+from build_selector_v4 import BANNED  # noqa: E402  (fixture facts and the update file's held-out names)
+
+DIR = ROOT / "data/selector_v5"
+TEAM = [DIR / f"team/member{n}.csv" for n in range(1, 5)]
+MODEL = DIR / "model_rows.jsonl"
+OUT = DIR / "eval_new_sealed.jsonl"
+# kind: (fewest, most lines to cite, needs an outdated line)
+KINDS = {"direct": (1, 1, False), "several": (2, 3, False), "update": (1, 2, True),
+         "original": (1, 2, False), "change": (2, 3, False), "none": (0, 0, False)}
+PER_MEMBER, PER_MODEL = 2, 17  # rows of each kind: 4 x 12 team + 102 model = 150
+SEED = 53
+
+
+def norm(text):
+    return " ".join(text.casefold().split())
+
+
+def numbers(cell):
+    """'2', '1 3', '1,3' or 'none' -> 0-based indexes; None if unreadable."""
+    cell = cell.strip().lower()
+    if cell in ("", "none"):
+        return []
+    parts = [p for p in re.split(r"[\s,;+&]+|and", cell) if p]
+    if not parts or any(p not in "12345" or len(p) != 1 for p in parts) or len(set(parts)) != len(parts):
+        return None
+    return sorted(int(p) - 1 for p in parts)
+
+
+def load(path):
+    path = Path(path)
+    if path.suffix != ".csv":
+        return [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
+    with path.open(encoding="utf-8-sig", newline="") as f:
+        table = list(csv.DictReader(f))
+    return [{"id": f"{path.stem}-{i:02}", "kind": (r["kind"] or "").strip().lower(),
+             "question": (r["question"] or "").strip(),
+             "lines": [(r[f"line{n}"] or "").strip() for n in range(1, 6)],
+             "gold": numbers(r["answer"] or ""), "stale": numbers(r["outdated"] or "")}
+            for i, r in enumerate(table, 1)]
+
+
+def seen_before():
+    """Every question and evidence line any earlier split or teacher file used."""
+    questions, lines = set(), set()
+    for version in (1, 2, 3, 4):
+        for path in sorted((ROOT / f"data/selector_v{version}").glob("*.jsonl")):
+            for r in load(path):
+                questions.add(norm(r["question"]))
+                lines.update(norm(e["text"]) for e in r["evidence"]) if "evidence" in r else \
+                    lines.update(map(norm, r["lines"]))
+    return questions, lines
+
+
+def problems(r, seen):
+    """Why this scenario cannot go into the test; empty if it can."""
+    kind, lines, gold, stale = r.get("kind"), r.get("lines") or [], r.get("gold"), r.get("stale")
+    if kind not in KINDS:
+        return [f"kind must be one of {', '.join(KINDS)}"]
+    if not r.get("question") or len(lines) != 5 or not all(lines) or len(set(map(norm, lines))) != 5:
+        return ["needs a question and five different, non-empty lines"]
+    if gold is None or stale is None or not set(gold) | set(stale) <= set(range(5)):
+        return ["answer/outdated must be line numbers 1 to 5, or none"]
+    low, high, needs_stale = KINDS[kind]
+    found = []
+    if not low <= len(gold) <= high:
+        found.append(f"a '{kind}' row cites {low} to {high} lines, not {len(gold)}")
+    if bool(stale) != needs_stale:
+        found.append(f"a '{kind}' row {'needs an' if needs_stale else 'has no'} outdated line")
+    if set(gold) & set(stale):
+        found.append("a line cannot be both the answer and outdated")
+    if any(len(t) > MAX_LINE for t in lines):
+        found.append(f"a line is longer than {MAX_LINE} characters")
+    if hit := BANNED.search(" ".join([r["question"]] + lines)):
+        found.append(f"uses a reserved word or name: {hit.group(0)!r}")
+    if norm(r["question"]) in seen[0] or any(norm(t) in seen[1] for t in lines):
+        found.append("repeats a question or line from earlier data")
+    return found
+
+
+def team_rows(path, seen):
+    rows = load(path)
+    found = [f"{r['id']}: {p}" for r in rows for p in problems(r, seen)]
+    count = Counter(r["kind"] for r in rows)
+    found += [f"{path.name}: {count[k]} '{k}' rows, needs {PER_MEMBER}" for k in KINDS if count[k] != PER_MEMBER]
+    return rows, found
+
+
+def order(rid):
+    """The shuffled line order the blind labeller saw: letter i is line order(rid)[i]."""
+    return random.Random(rid).sample(range(5), 5)
+
+
+def blind(rows):
+    return [{"id": r["id"], "question": r["question"],
+             "lines": {chr(65 + i): r["lines"][j] for i, j in enumerate(order(r["id"]))}} for r in rows]
+
+
+def compare(rows, labels):
+    """(agreed rows, [(row, labeller's indexes or None)]); a missing or malformed label disagrees."""
+    cited = {x["id"]: x.get("cite") for x in labels}
+    agreed, differ = [], []
+    for r in rows:
+        got = cited.get(r["id"])
+        if isinstance(got, list) and all(c in list("ABCDE") for c in got):
+            got = sorted({order(r["id"])[ord(c) - 65] for c in got})
+        else:
+            got = None
+        if got is not None and got == r["gold"]:
+            agreed.append(r | {"verifier_gold": got})
+        else:
+            differ.append((r, got))
+    return agreed, differ
+
+
+def build():
+    seen = seen_before()
+    missing = [p.name for p in TEAM + [MODEL] if not p.exists()]
+    if missing:
+        sys.exit(f"Missing: {', '.join(missing)}")
+    chosen, found, asked = [], [], set()
+    for path in TEAM:
+        rows, bad = team_rows(path, seen)
+        found += bad
+        for r in rows:
+            if norm(r["question"]) in asked:
+                found.append(f"{r['id']}: question already used by another team row")
+            asked.add(norm(r["question"]))
+            chosen.append(("team", r))
+    if found:
+        sys.exit("\n".join(found))
+    pool = load(MODEL)
+    random.Random(SEED).shuffle(pool)
+    count = Counter()
+    for r in pool:
+        if count[r.get("kind")] < PER_MODEL and not problems(r, seen) and norm(r["question"]) not in asked \
+                and r.get("verifier_gold") == r["gold"]:  # both model passes cited the same lines
+            count[r["kind"]] += 1
+            asked.add(norm(r["question"]))
+            chosen.append(("model", r))
+    short = {k: PER_MODEL - count[k] for k in KINDS if count[k] < PER_MODEL}
+    if short:
+        sys.exit(f"Not enough usable model rows, short by: {short}")
+    rng = random.Random(SEED)
+    out = [render(rng, f"new_{who}_{r['kind']}", r["question"], r["lines"], range(5), set(r["gold"]), r["stale"])
+           for who, r in chosen]
+    data = "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in out).encode()
+    digest = hashlib.sha256(data).hexdigest()
+    record = OUT.with_suffix(".sha256")
+    if record.exists() and record.read_text().split()[0] != digest:
+        sys.exit(f"{OUT.name} is frozen ({record.name}); refusing to write different rows")
+    OUT.write_bytes(data)
+    record.write_text(f"{digest}  {OUT.name}\n")
+    print(f"{len(out)} rows, sha256 {digest}")
+
+
+def main(command, *args):
+    if command == "build":
+        build()
+    elif command == "check":
+        rows, found = team_rows(Path(args[0]), seen_before())
+        print("\n".join(found) or f"{len(rows)} rows, no problems")
+        sys.exit(bool(found))
+    elif command == "blind":
+        Path(args[1]).write_text("".join(json.dumps(x, ensure_ascii=False) + "\n" for x in blind(load(args[0]))))
+    elif command == "compare":
+        agreed, differ = compare(load(args[0]), load(args[1]))
+        for r, got in differ:
+            say = "no answer" if got is None else [i + 1 for i in got] or "none"
+            print(f"{r['id']} ({r['kind']}) {r['question']}\n   author: "
+                  f"{[i + 1 for i in r['gold'] or []] or 'none'}  labeller: {say}")
+        print(f"{len(agreed)} agree, {len(differ)} differ")
+        if len(args) > 2:
+            Path(args[2]).write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in agreed))
+    else:
+        sys.exit(__doc__)
+
+
+if __name__ == "__main__":
+    main(*sys.argv[1:] or ["help"])
