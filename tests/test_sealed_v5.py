@@ -32,13 +32,34 @@ class SealedTestV5(unittest.TestCase):
             self.assertIsNone(b.numbers(cell), cell)
 
     def test_problems(self):
-        seen = ({"old question?"}, {"old line"})
+        seen = ({"old question"}, {"old line"})
         good = scenario("update", "a")
         self.assertEqual(b.problems(good, seen), [])
         for change in ({"stale": []}, {"gold": [4]}, {"gold": None}, {"question": "Old  Question?"},
-                       {"lines": good["lines"][:4] + ["OLD line"]}, {"lines": good["lines"][:4] + ["Daniel left"]},
+                       {"lines": [*good["lines"][:4], "OLD line"]}, {"lines": [*good["lines"][:4], "Daniel left"]},
                        {"lines": good["lines"][:4]}, {"kind": "other"}):
             self.assertTrue(b.problems(good | change, seen), change)
+
+    def test_spreadsheet_exports(self):
+        header = "Kind;Question;Line 1;line2;line3;line4;line5;Answer ;outdated"
+        row = "direct;what time now?;note one;note two;note three;note four;note five;2;"
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "member1.CSV"
+            path.write_text(f"{header}\n{row}\n;;;;;;;;\n", encoding="utf-8-sig")
+            rows = b.load(path)
+            self.assertEqual([(r["id"], r["gold"], r["lines"][0]) for r in rows], [("member1-02", [1], "note one")])
+            for text, why in ((b"title\n", "missing"), ("kind\u2019".encode("utf-16"), "UTF-8")):
+                path.write_bytes(text)
+                with self.assertRaisesRegex(SystemExit, why):
+                    b.load(path)
+            with self.assertRaisesRegex(SystemExit, "already exists"):
+                b.save(path, [])
+        good = scenario("direct", "s")
+        for cell in ("#NAME?", "45721", "05-Mar", "TRUE"):
+            self.assertTrue(b.problems(good | {"lines": [*good["lines"][:4], cell]}, (set(), set())), cell)
+        self.assertTrue(b.problems(good | {"question": "Old question"}, ({b.norm("old  question ?")}, set())))
+        money = good | {"lines": ["it costs $5", "it costs ₹5", "change is -2", "change is +2", "other note"]}
+        self.assertEqual(b.problems(money, (set(), set())), [])
 
     def test_blind_labels_map_back_to_the_authors_lines(self):
         rows = [scenario("several", "x"), scenario("none", "y"), scenario("direct", "z")]
@@ -80,6 +101,9 @@ class SealedTestV5(unittest.TestCase):
                     self.assertEqual(len(r["target"]), b.KINDS[kind][0])
                 rows.write_text("".join(json.dumps(r | {"verifier_gold": r["gold"]}) + "\n" for r in model[1:]))
                 team[0].write_text(team[0].read_text().replace("t0-direct-0 number 1", "t0 changed"))
+                with self.assertRaisesRegex(SystemExit, "frozen"):
+                    b.build()
+                out.with_suffix(".sha256").unlink()  # deleting the hash alone must not unfreeze it
                 with self.assertRaisesRegex(SystemExit, "frozen"):
                     b.build()
                 self.assertEqual(out.read_bytes(), first)

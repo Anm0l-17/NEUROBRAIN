@@ -29,7 +29,7 @@ Put the right line in different places. Do not always make it line 1.
 | `direct` | one line states the answer | that line | empty |
 | `several` | the full answer needs 2 or 3 lines (a broad "What is the …?" or a two-part question) | all of them | empty |
 | `update` | a value changed, and the question asks what it is **now** | only the new line (or 2 lines if the new value needs both) | the old line |
-| `original` | a value changed, and the question asks what it was **at first** | only the old line | empty |
+| `original` | a value changed, and the question asks what it was **at first** | only the old line (2 if the old value needs both) | empty |
 | `change` | the question asks **about the change** ("How did … change?") | the old and the new lines (2 or 3) | empty |
 | `none` | a line **mentions** the topic, but **no line states the answer** | `none` | empty |
 
@@ -54,6 +54,8 @@ Question: `When is the hockey practice now?` (kind `update`)
 - **Invent everything.** No real names, phone numbers, addresses or private details. The project repository is public.
 - Pick your own topics. Do not show your questions to the other writers.
 - Each line must be under 400 characters.
+- The question and every line need at least two words. Do not start a cell with `-`, `=` or `+`: spreadsheets turn
+  such cells into formulas. A cell holding only a number, time or date gets changed too.
 - These words and names are already used elsewhere in the project and will be rejected: book, books, dues, Daniel,
   Aisha, Priya, Mira, Rohan, Yusuf, Elena, Marcus, Anika, Pablo, Ingrid, Kofi, Selin, Harbor Lights, Saffron Bridge,
   amber lighthouse, violet demonstration, pink submarine, teal harbour, Kestrel, Wren, Glass Orchard,

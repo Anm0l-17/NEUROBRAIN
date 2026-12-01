@@ -10,6 +10,7 @@ ROWS is a team CSV or a jsonl of scenarios in data/selector_v4/teacher_rows.json
 
 import csv
 import hashlib
+import io
 import json
 import random
 import re
@@ -31,10 +32,12 @@ KINDS = {"direct": (1, 1, False), "several": (2, 3, False), "update": (1, 2, Tru
          "original": (1, 2, False), "change": (2, 3, False), "none": (0, 0, False)}
 PER_MEMBER, PER_MODEL = 2, 17  # rows of each kind: 4 x 12 team + 102 model = 150
 SEED = 53
+COLUMNS = ["kind", "question", "line1", "line2", "line3", "line4", "line5", "answer", "outdated"]
 
 
 def norm(text):
-    return " ".join(text.casefold().split())
+    """Ignores case, spacing and closing punctuation, but keeps symbols: $5 and ₹5 differ."""
+    return " ".join(text.casefold().split()).rstrip(" .?!")
 
 
 def numbers(cell):
@@ -50,15 +53,27 @@ def numbers(cell):
 
 def load(path):
     path = Path(path)
-    if path.suffix != ".csv":
-        return [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
-    with path.open(encoding="utf-8-sig", newline="") as f:
-        table = list(csv.DictReader(f))
-    return [{"id": f"{path.stem}-{i:02}", "kind": (r["kind"] or "").strip().lower(),
-             "question": (r["question"] or "").strip(),
-             "lines": [(r[f"line{n}"] or "").strip() for n in range(1, 6)],
-             "gold": numbers(r["answer"] or ""), "stale": numbers(r["outdated"] or "")}
-            for i, r in enumerate(table, 1)]
+    if path.suffix.lower() != ".csv":
+        with path.open(encoding="utf-8") as f:
+            return [json.loads(line) for line in f if line.strip()]
+    try:
+        text = path.read_text(encoding="utf-8-sig")
+    except UnicodeDecodeError:
+        sys.exit(f"{path.name}: not UTF-8 text; save it again as 'CSV UTF-8'")
+    delimiter = max(",;\t", key=text.split("\n", 1)[0].count)  # some locales export ';'
+    table = list(csv.reader(io.StringIO(text), delimiter=delimiter))
+    header = [h.lower().replace(" ", "") for h in table[0]] if table else []
+    if missing := [c for c in COLUMNS if c not in header]:
+        sys.exit(f"{path.name}: the first row must name the columns; missing {', '.join(missing)}")
+    rows = []
+    for number, cells in enumerate(table[1:], 2):  # number = the row the spreadsheet shows
+        if not any(c.strip() for c in cells):
+            continue
+        r = dict(zip(header, (" ".join(c.split()) for c in cells), strict=False))
+        rows.append({"id": f"{path.stem}-{number:02}", "kind": r.get("kind", "").lower(),
+                     "question": r.get("question", ""), "lines": [r.get(f"line{n}", "") for n in range(1, 6)],
+                     "gold": numbers(r.get("answer", "")), "stale": numbers(r.get("outdated", ""))})
+    return rows
 
 
 def seen_before():
@@ -80,6 +95,9 @@ def problems(r, seen):
         return [f"kind must be one of {', '.join(KINDS)}"]
     if not r.get("question") or len(lines) != 5 or not all(lines) or len(set(map(norm, lines))) != 5:
         return ["needs a question and five different, non-empty lines"]
+    if any(len(t.split()) < 2 for t in [r["question"], *lines]):
+        return ["the question and each line need two or more words (did the spreadsheet turn one into a "
+                "number, date or formula error?)"]
     if gold is None or stale is None or not set(gold) | set(stale) <= set(range(5)):
         return ["answer/outdated must be line numbers 1 to 5, or none"]
     low, high, needs_stale = KINDS[kind]
@@ -92,7 +110,7 @@ def problems(r, seen):
         found.append("a line cannot be both the answer and outdated")
     if any(len(t) > MAX_LINE for t in lines):
         found.append(f"a line is longer than {MAX_LINE} characters")
-    if hit := BANNED.search(" ".join([r["question"]] + lines)):
+    if hit := BANNED.search(" ".join([r["question"], *lines])):
         found.append(f"uses a reserved word or name: {hit.group(0)!r}")
     if norm(r["question"]) in seen[0] or any(norm(t) in seen[1] for t in lines):
         found.append("repeats a question or line from earlier data")
@@ -119,7 +137,7 @@ def blind(rows):
 
 def compare(rows, labels):
     """(agreed rows, [(row, labeller's indexes or None)]); a missing or malformed label disagrees."""
-    cited = {x["id"]: x.get("cite") for x in labels}
+    cited = {x.get("id"): x.get("cite") for x in labels}
     agreed, differ = [], []
     for r in rows:
         got = cited.get(r["id"])
@@ -136,7 +154,7 @@ def compare(rows, labels):
 
 def build():
     seen = seen_before()
-    missing = [p.name for p in TEAM + [MODEL] if not p.exists()]
+    missing = [p.name for p in [*TEAM, MODEL] if not p.exists()]
     if missing:
         sys.exit(f"Missing: {', '.join(missing)}")
     chosen, found, asked = [], [], set()
@@ -168,11 +186,19 @@ def build():
     data = "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in out).encode()
     digest = hashlib.sha256(data).hexdigest()
     record = OUT.with_suffix(".sha256")
-    if record.exists() and record.read_text().split()[0] != digest:
-        sys.exit(f"{OUT.name} is frozen ({record.name}); refusing to write different rows")
+    if (OUT.exists() and OUT.read_bytes() != data) or (record.exists() and record.read_text().split()[:1] != [digest]):
+        sys.exit(f"{OUT.name} is frozen; refusing to write different rows")
     OUT.write_bytes(data)
-    record.write_text(f"{digest}  {OUT.name}\n")
+    if not record.exists():  # later lines (v4's score) must survive a rebuild
+        record.write_text(f"{digest}  {OUT.name}\n")
     print(f"{len(out)} rows, sha256 {digest}")
+
+
+def save(path, rows):
+    if Path(path).exists():  # never overwrite a test, team file or model rows
+        sys.exit(f"{path} already exists; choose a new name")
+    with Path(path).open("x", encoding="utf-8") as f:
+        f.writelines(json.dumps(r, ensure_ascii=False) + "\n" for r in rows)
 
 
 def main(command, *args):
@@ -183,7 +209,7 @@ def main(command, *args):
         print("\n".join(found) or f"{len(rows)} rows, no problems")
         sys.exit(bool(found))
     elif command == "blind":
-        Path(args[1]).write_text("".join(json.dumps(x, ensure_ascii=False) + "\n" for x in blind(load(args[0]))))
+        save(args[1], blind(load(args[0])))
     elif command == "compare":
         agreed, differ = compare(load(args[0]), load(args[1]))
         for r, got in differ:
@@ -192,7 +218,7 @@ def main(command, *args):
                   f"{[i + 1 for i in r['gold'] or []] or 'none'}  labeller: {say}")
         print(f"{len(agreed)} agree, {len(differ)} differ")
         if len(args) > 2:
-            Path(args[2]).write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in agreed))
+            save(args[2], agreed)
     else:
         sys.exit(__doc__)
 
