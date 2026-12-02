@@ -1,9 +1,52 @@
 # Citation selector v5
 
-**Status (2 December 2026): the pass rule and the new sealed test are frozen and v2 and v4 are scored on it. The v5
-training data is built (below). Nothing is trained yet: the Kaggle run is the user's next step.**
+**Status (2 December 2026): v5 is trained and scored. By the frozen rule it passes but does NOT replace v4: it cites 4
+outdated lines where v4 cites 2. v4 stays the demo model and there is no v6.**
 
 Rule: [`PASS_RULE.md`](PASS_RULE.md). Verdict: [`../selector_v3/verdict_v5.py`](../selector_v3/verdict_v5.py).
+
+## Result (2 December 2026): passes 9 of 9, does not replace v4
+
+Kaggle T4 run: data commit `7426cd9`, 5,145 rows, 643 optimizer steps, seed 17, 12,678 s, peak 7.58 GiB; loss 0.053
+(first tenth) to 0.012 (last tenth). Adapter zip sha256 `d983ff0890b8eb7de658421580f33b10ce72cefcacd7c2980886f21b71518d3d`.
+Deployed with `scripts/deploy_selector.sh` as `neurobrain-selector-v5`. Verdict from `reports/selector_v3/verdict_v5.py`:
+**"PASSES, does NOT replace v4; v4 stays in the demo".**
+
+| Gate item | Needed | v2 | v4 | v5 |
+|---|---|---|---|---|
+| 1. Abstain recall | at least 0.50 | 0.849 | 0.924 | 0.958 |
+| 2. Abstain precision (must pass) | at least 0.85 | 0.927 | 0.917 | 0.877 |
+| 3. Answerable exact | at least 107 of 142 | 112 | 108 | 110 |
+| 4. Fixtures | 9/9, near misses 5/6 | 9/9, 6/6 | 8/9, 6/6 | 9/9, 6/6 |
+| 5. Errors (must pass) | 0 | 0 | 0 | 0 |
+| 6. Current value exact | at least 69 of 92 | 46 | 92 | 92 |
+| 7. Outdated line cited (must pass) | at most 28 of 115 | 61 | 2 | **4** |
+| 8. Book club, dues | at least 6 of 8, both dues | 2, 0 of 2 | 6, 2 of 2 | 6, 2 of 2 |
+| 9. Sibling + lone, precision | at least 79 of 83, 0.85 | 83, 0.926 | 83, 1.000 | 83, 1.000 |
+| **Checks passed** | 7 of 9 | 6 | 8 | **9** |
+
+Against v4 (`PASS_RULE.md` section 2): current values 92 vs 92 (ok), book club 6 vs 6 (ok), dues 2 vs 2 (ok), new test
+144 vs 131 (ok), **outdated lines 4 vs 2 (worse)**. One worse count keeps v4. Reported, not gated: original value
+15/16 (v4 13/16), absent 49/49, LongMemEval update 15/19 (v4 16/19).
+
+New sealed test, exactly right of 25 per kind (no errors for any model):
+
+| Model | Total of 150 | one line | several | current | original | the change | no answer | Opus-written (of 48) | Haiku-written (of 102) |
+|---|---|---|---|---|---|---|---|---|---|
+| **v5** | **144** | 24 | 23 | 24 | 24 | 24 | 25 | 45 | 99 |
+| v4 | 131 | 25 | 21 | 23 | 21 | 16 | 25 | 39 | 92 |
+| v2 | 116 | 25 | 20 | 16 | 22 | 10 | 23 | 32 | 84 |
+
+How to read it:
+
+- The gain is largest where the teacher aimed (the change questions, 16 to 24) and the rule's own comparison is met.
+- v5 also beats v4 on the 102 Haiku-written rows (99 vs 92), so the gain is not only the Opus-written share.
+- The only thing keeping v4 in the demo is 2 more outdated-line citations out of 115, far under the pass limit of 28.
+  The rule was frozen before training and says one worse count keeps v4; it was not changed after seeing the result.
+- Item 2 fell from 0.917 to 0.877 (needs 0.85): v5 abstains slightly more often when it should answer.
+- The rule decides the demo model only. The project default stays `neurobrain-selector-v2`; changing it is the user's
+  separate decision.
+- Raw outputs: `adapter_eval.json`, `adapter_update_eval.json`, `adapter_new_eval.json` in this folder.
 
 ## Terms of use
 
@@ -129,8 +172,10 @@ the notebook editor).
 1. **Done (2 December):** the test was frozen (`$B build`) and v2 and v4 were scored on it, v4's output hash was recorded
    in `data/selector_v5/eval_new_sealed.sha256`, and the teacher data was built.
 2. **You:** the Kaggle run above.
-3. **Deploy and score.** Deploy as `neurobrain-selector-v5` (`scripts/deploy_selector.sh adapter-dir neurobrain-selector-v5`;
-   the verdict script refuses a new-test decision for any other name), score all three files, then run the verdict:
+3. **Deploy and score.** Unzip `adapter-v5.zip`, then deploy as `neurobrain-selector-v5` from this folder (the model
+   and `llama.cpp` are linked into `.neurobrain` from the demo folder; `.neurobrain/merge-venv` holds the pinned
+   libraries): `PY=$PWD/.neurobrain/merge-venv/bin/python scripts/deploy_selector.sh <adapter dir> neurobrain-selector-v5`.
+   The verdict script refuses a new-test decision for any other model name. Score all three files, then run the verdict:
 
    ```
    for p in v3/eval_sealed:adapter_eval v3/eval_update_sealed:adapter_update_eval v5/eval_new_sealed:adapter_new_eval
