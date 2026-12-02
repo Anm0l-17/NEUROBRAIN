@@ -48,6 +48,17 @@ How to read it:
   separate decision.
 - Raw outputs: `adapter_eval.json`, `adapter_update_eval.json`, `adapter_new_eval.json` in this folder.
 
+### Override: v5 is used in the demo anyway (the user's decision, 2 December 2026)
+
+The verdict above stands: by the frozen rule v5 does **not** replace v4. After being shown it, the user decided to
+break the rule and use v5 as the demo model. Any report must say both: v5 passes 9 of 9 and scores 144/150 on the new
+test, but did not meet the rule's replacement condition (4 outdated lines cited against v4's 2), and was used in the demo
+by the user's choice. `PASS_RULE.md` was not edited. The project default stays `neurobrain-selector-v2` until the user
+says otherwise.
+
+To run the demo on v5, set `NEUROBRAIN_SELECTOR_MODEL=neurobrain-selector-v5` before starting `nbchat` or
+`scripts/start_prototype.sh` (the setting is read at start; no code change).
+
 ## Terms of use
 
 On 2 December 2026 the user said they had read Anthropic's terms, and, asked again after being shown the consumer
