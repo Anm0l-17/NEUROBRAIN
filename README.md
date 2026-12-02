@@ -60,7 +60,7 @@ flowchart LR
 |---|---|---|
 | Extraction | Pretrained `qwen3.5:4b` in Ollama | No |
 | Retrieval | SQLite FTS5 ([retrieval v1](reports/retrieval_v1/README.md)) | No |
-| Answer selection | `neurobrain-selector-v2`, a QLoRA fine-tune of Qwen3.5 4B | Yes |
+| Answer selection | `neurobrain-selector-v5`, a QLoRA fine-tune of Qwen3.5 4B | Yes |
 | Admission score (preview only) | Small MLP; a logistic baseline [still beats it](reports/admission_v2/report.json) | Yes, advisory |
 
 The selector only returns citation IDs from the five notes it was shown. The app then shows those notes' own text. Selecting the wrong note is still possible.
@@ -107,7 +107,7 @@ Start the bridge on port 8766:
 scripts/start_prototype.sh
 ```
 
-- **Selector model:** `NEUROBRAIN_SELECTOR_MODEL`, default `neurobrain-selector-v2`. The adapter weights are not in this repository; build the model with `scripts/deploy_selector.sh` from a trained adapter. Without it, start with `NEUROBRAIN_SELECTOR_MODEL=qwen3.5:4b scripts/start_prototype.sh` (weaker: see below).
+- **Selector model:** `NEUROBRAIN_SELECTOR_MODEL`, default `neurobrain-selector-v5`. The adapter weights are not in this repository; build the model with `scripts/deploy_selector.sh` from a trained adapter. Without it, start with `NEUROBRAIN_SELECTOR_MODEL=qwen3.5:4b scripts/start_prototype.sh` (weaker: see below).
 - **Open WebUI:** add an OpenAI-compatible connection to `http://127.0.0.1:8766/v1` with the same key, then pick **`neurobrain-memory`**. Picking the raw Ollama model bypasses the memory entirely.
 - Ask complete questions ("When is the violet demonstration?"). The bridge does not use chat history.
 

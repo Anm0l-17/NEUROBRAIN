@@ -1,0 +1,20 @@
+{
+  "written_by": "Claude Opus 5.5 (two fresh runs, different briefs from the later training teacher)",
+  "blind_labels_by": "Claude Sonnet 5.5",
+  "reviewed_by": "Claude Sonnet 5.5",
+  "written": 84,
+  "rejected_by_the_builder_checks": [
+    "o1-012: repeats a question or line from earlier data"
+  ],
+  "labellers_disagreed": [
+    "o1-004",
+    "o1-037",
+    "o2-004",
+    "o2-015",
+    "o2-040"
+  ],
+  "dropped_in_review": {
+    "o2-029": "the new line alone states the change"
+  },
+  "kept": 77
+}
