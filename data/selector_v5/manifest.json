@@ -1,0 +1,105 @@
+{
+  "seed": 41,
+  "dev_share": 0.1,
+  "inputs_sha256": {
+    "selector_v4/train.jsonl": "3175c6e54eb70356839bacd5a8e3a21816914b16050bb630dbd30372741ea44f",
+    "selector_v4/dev.jsonl": "b2a9eddbe1069d083479b0fc771737cfe35c3cbf8173577084537297de4577fe",
+    "selector_v5/teacher_rows.jsonl": "bc5d0f7b112a99f6a64f8fd1558e56af797bd2c0568a3d2d486a541f17e9e248"
+  },
+  "sealed_and_test_sha256_unchanged": {
+    "data/selector_v1/eval_sealed.jsonl": "b2e67308c7fbb93d23272a253858bf2573dffe05ea8050aef025a95aecd8fcde",
+    "data/selector_v2/eval_sealed.jsonl": "bd901790be6f34d638b7551ae0875ac3a9c0b7849dfc4d28ed7d06799f37f16f",
+    "data/selector_v3/eval_sealed.jsonl": "87e7f9fd081585ae477ed672fe7a6554640f23e47cf5b63adba0a3b0df79478d",
+    "data/selector_v3/eval_update_sealed.jsonl": "898730f9f4882cb1e248eabfac9510717cae47eb5e935357dd68d7ecfc130664",
+    "data/selector_v5/eval_new_sealed.jsonl": "371a5a00014dcece52c0d4eec884f1aa9d63b88c1c9210de8ad07387f3ac842a",
+    "data/selector_v5/model_rows.jsonl": "f3a79ea45d7a4ab3d2885d93a897cbc7502b77a9a10178cc500c2c73cf87195e",
+    "data/selector_v5/opus_rows.jsonl": "488463d2b8fbc44bc3ff92ae4a60be829d4cdb983533ff7d04ac345f4dca478a"
+  },
+  "teacher": {
+    "scenarios": 764,
+    "kept": 764,
+    "dropped": {},
+    "kept_by_kind": {
+      "change": 101,
+      "current": 133,
+      "direct": 127,
+      "near_miss": 122,
+      "original": 63,
+      "several": 138,
+      "sibling": 48,
+      "two_attr": 32
+    }
+  },
+  "files": {
+    "train.jsonl": "e94a63f97ef145baae1c2954bf009f49e3bb7f59e423630b88e9e656fbe6ef03",
+    "dev.jsonl": "b5adb405be1c2469aa9115ea77246ae373a53ad7dc5acc4210f35a6e5a3da3d3"
+  },
+  "counts": {
+    "train": {
+      "rows": 5145,
+      "empty_targets": 1003,
+      "teacher5_rows": 696,
+      "by_source": {
+        "hotpotqa": 1400,
+        "longmemeval": 351,
+        "longmemeval_update": 75,
+        "squad2": 1150,
+        "teacher5_change": 96,
+        "teacher5_current": 121,
+        "teacher5_direct": 115,
+        "teacher5_near_miss": 108,
+        "teacher5_original": 58,
+        "teacher5_several": 125,
+        "teacher5_sibling": 43,
+        "teacher5_two_attr": 30,
+        "teacher_change": 73,
+        "teacher_current": 178,
+        "teacher_lone": 61,
+        "teacher_near_miss": 165,
+        "teacher_original": 61,
+        "teacher_sibling": 82,
+        "teacher_split": 43,
+        "teacher_two_attr": 110,
+        "update_absent": 152,
+        "update_current": 251,
+        "update_lone_old": 75,
+        "update_lone_update": 65,
+        "update_original": 63,
+        "update_sibling": 94
+      }
+    },
+    "dev": {
+      "rows": 521,
+      "empty_targets": 174,
+      "teacher5_rows": 68,
+      "by_source": {
+        "hotpotqa": 144,
+        "longmemeval": 29,
+        "longmemeval_update": 3,
+        "squad2": 150,
+        "teacher5_change": 5,
+        "teacher5_current": 12,
+        "teacher5_direct": 12,
+        "teacher5_near_miss": 14,
+        "teacher5_original": 5,
+        "teacher5_several": 13,
+        "teacher5_sibling": 5,
+        "teacher5_two_attr": 2,
+        "teacher_change": 6,
+        "teacher_current": 20,
+        "teacher_lone": 3,
+        "teacher_near_miss": 11,
+        "teacher_original": 3,
+        "teacher_sibling": 14,
+        "teacher_split": 2,
+        "teacher_two_attr": 8,
+        "update_absent": 15,
+        "update_current": 16,
+        "update_lone_old": 5,
+        "update_lone_update": 8,
+        "update_original": 5,
+        "update_sibling": 11
+      }
+    }
+  }
+}

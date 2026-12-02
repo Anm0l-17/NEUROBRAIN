@@ -1,7 +1,7 @@
 # Citation selector v5
 
-**Status (2 December 2026): the pass rule and the new sealed test are frozen. v2 and v4 are scored on the test (see
-below). No teacher row exists and nothing has been trained.**
+**Status (2 December 2026): the pass rule and the new sealed test are frozen and v2 and v4 are scored on it. The v5
+training data is built (below). Nothing is trained yet: the Kaggle run is the user's next step.**
 
 Rule: [`PASS_RULE.md`](PASS_RULE.md). Verdict: [`../selector_v3/verdict_v5.py`](../selector_v3/verdict_v5.py).
 
@@ -58,36 +58,89 @@ Test sha256 `371a5a00014dcece52c0d4eec884f1aa9d63b88c1c9210de8ad07387f3ac842a`. 
 v5 replaces v4 only with at least 131 here (`PASS_RULE.md` section 2). v4's output hash is recorded in
 `data/selector_v5/eval_new_sealed.sha256`. v4 is weakest on the change questions (16 of 25) and several-line answers.
 
+## v5 training data
+
+Teacher Claude Opus 5.5 wrote 800 scenarios in eight runs, one domain each (work, shopping and hobbies, school, sport,
+housing, software, community, personal admin). A scenario is a question plus five note lines and the lines to cite. A
+ninth, household-and-family run was stopped by a safety check before it wrote anything; I did not retry that topic and
+replaced it with shopping and hobbies. The teacher never saw the sealed test and the briefs contained none of its rows.
+
+| Step | Model | Result |
+|---|---|---|
+| Written, per brief: 18 current, 14 change, 8 original, 18 several, 16 direct, 16 no answer, 6 sibling, 4 two-attribute | Claude Opus 5.5 | 800 |
+| Builder checks (format, fixture words, overlap with the test) | script | 799 left (1 repeated a test row) |
+| Second pass, blind (lines shuffled and lettered, kinds hidden); keep only exact agreement | Claude Opus 5.5 | 778 agree, 21 differ |
+| Independent review of every agreed row | Claude Sonnet 5.5 | 14 dropped (10 change rows whose old and new lines are not recognisable, 4 no-answer rows a line arguably answers) |
+| **Kept** | | **764** |
+
+Kept by kind: several 138, current 133, direct 127, no answer 122, change 101, original 63, sibling 48, two-attribute 32.
+Ids and reasons: [`teacher_review.json`](../../data/selector_v5/teacher_review.json).
+
+`scripts/build_selector_v5.py` merges them with **v4's** train and dev files (byte for byte, checked against v4's
+manifest) and shuffles; two runs give identical files. It refuses any teacher row that repeats a question or line of the
+sealed files, the new test or its pools, or that uses a fixture name (`grep -ic` of the main fixture phrases on
+`teacher_rows.jsonl` gives 0; no train or dev row shares a question or line with the new test).
+
+| Split | Rows | Teacher rows | Empty targets |
+|---|---|---|---|
+| Train | 5,145 (v4 4,449 + 696) | 696 | 1,003 (19.5%; v4 20.1%) |
+| Dev | 521 (v4 453 + 68) | 68 | 174 |
+
+Hashes: `data/selector_v5/manifest.json`. v5 is scored on the three files in `PASS_RULE.md`, and nothing else.
+
+Reading limits, to state with any result:
+
+- The briefs were written after v4's per-kind scores on the new test were known (change 16 of 25, several lines 21 of
+  25), and give those kinds a larger share. The teacher saw no test row, but v5 is aimed at v4's known weak spots.
+- Opus wrote the teacher rows and 48 of the 150 test questions, so v5 may do better on those than v4 does.
+- The blind second pass found only 21 disagreements in 799, so the scenarios are probably clean but also easy to label.
+- Inherited from v4: 326 v4 rows (319 LongMemEval, 4 HotpotQA and a few others) share a question or line with the retired
+  v1 and v2 sealed files, which were already used for decisions. None shares one with the v3 sealed files, the new test or
+  its pools. A check for near matches (same text with another number or name) found a handful of template-like pairs and
+  one teacher question (`g4-020`) that repeats a v4 train question; none was removed.
+- A pass needs 131 of 150 on the new test and 92 of 92 current values; one miss on either keeps v4 as the demo model.
+
+## Your Kaggle steps (you run these)
+
+Train has 5,145 rows, about **644 optimizer steps**. At v4's speed (11,158 s for 556 steps) expect about **3.6 hours**
+on one T4. First check that your weekly Kaggle GPU quota has at least 5 hours left (profile, Settings, or the quota bar in
+the notebook editor).
+
+1. Open Kaggle and create a new notebook.
+2. Download `selector_train_v5.ipynb` from
+   https://github.com/Anm0l-17/NEUROBRAIN/blob/claude/exciting-hofstadter-e8344a/kaggle/selector_train_v5.ipynb
+   (the download button at the top right of the file view). In Kaggle choose **File, Import Notebook** and pick it.
+3. In the right-hand panel set **Accelerator: GPU T4 x1** and **Internet: On**.
+4. In the second code cell, check that the line reads exactly `COMMIT = "<DATA_COMMIT>"`.
+5. Leave `SMOKE = True`. Click **Save Version, Save & Run All**. Wait a few minutes until the log ends with
+   `SELECTOR_DONE`. This is a short test run.
+6. Change `SMOKE = True` to `SMOKE = False`. Click **Save Version, Save & Run All** again. You can close the tab; it runs
+   in the background for about 3.6 hours.
+7. When it finishes, open that version's **Output** tab and download `selector_v5/adapter.zip`. Rename it to
+   `adapter-v5.zip` and tell Claude where it is (for example `~/Downloads/adapter-v5.zip`). The dev numbers at the end of
+   the Kaggle log decide nothing; only the gate and the new test do.
+8. Claude deploys it as `neurobrain-selector-v5`, scores the three files and runs
+   `reports/selector_v3/verdict_v5.py` (the commands are under "What happens next").
+
 ## What happens next
 
 `$B` is `uv run --no-project --with pyarrow python scripts/build_sealed_v5.py`.
 
-1. **Done (2 December):** the test was frozen (`$B build` wrote `data/selector_v5/eval_new_sealed.jsonl` and its sha256)
-   and v2 and v4 were scored on it (`reports/selector_v5/v2_new_eval.json`, `v4_new_eval.json`). Command used:
-
-   ```
-   for v in v2 v4; do PYTHONPATH=src python3 scripts/eval_selector.py data/selector_v5/eval_new_sealed.jsonl \
-     --model neurobrain-selector-$v --out reports/selector_v5/${v}_new_eval.json; done
-   ```
-
-2. **Check that v4's output has no unexplained errors** (the verdict refuses it above 15 of 150, a tool guard that is
-   not part of the rule). **Record v4's output** next to the test's hash, then **commit** the test, the hash file and both outputs. Only
-   then write teacher rows.
-
-   ```
-   shasum -a 256 reports/selector_v5/v4_new_eval.json >> data/selector_v5/eval_new_sealed.sha256
-   ```
-3. Teacher rows (Claude Opus 5.5, about 800, second blind Opus pass, independent review), builder, Kaggle notebook and
-   user steps. The teacher must never be shown the new test, and the v5 builder must reject any row that repeats one of
-   its questions or lines.
-4. Deploy as `neurobrain-selector-v5` (the verdict script refuses a new-test decision for any other name), score all
-   three files, then run the command in `PASS_RULE.md` section 5:
+1. **Done (2 December):** the test was frozen (`$B build`) and v2 and v4 were scored on it, v4's output hash was recorded
+   in `data/selector_v5/eval_new_sealed.sha256`, and the teacher data was built.
+2. **You:** the Kaggle run above.
+3. **Deploy and score.** Deploy as `neurobrain-selector-v5` (`scripts/deploy_selector.sh adapter-dir neurobrain-selector-v5`;
+   the verdict script refuses a new-test decision for any other name), score all three files, then run the verdict:
 
    ```
    for p in v3/eval_sealed:adapter_eval v3/eval_update_sealed:adapter_update_eval v5/eval_new_sealed:adapter_new_eval
    do PYTHONPATH=src python3 scripts/eval_selector.py data/selector_${p%:*}.jsonl \
      --model neurobrain-selector-v5 --out reports/selector_v5/${p#*:}.json; done
+   python3 reports/selector_v3/verdict_v5.py reports/selector_v5/adapter_eval.json \
+     reports/selector_v5/adapter_update_eval.json reports/selector_v5/adapter_new_eval.json
    ```
+
+   Report both scores and the verdict. If v5 does not replace v4, v4 stays in the demo and there is no v6.
 
 ## Changes after the rule was committed (`1ee6a70`)
 
