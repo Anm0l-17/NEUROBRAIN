@@ -3,8 +3,8 @@
 Use fictional content only. Do a full rehearsal on the presentation Mac a day early. Never show the chat key or the
 Notion token on screen, in slides or in a recording.
 
-**What is live in the demo:** extraction with `qwen3.5:4b`, citation selection with **`neurobrain-selector-v2`**
-(the only selector that passed its gate), FTS5 search, and Open WebUI as the chat window. Selector v3 is installed in
+**What is live in the demo:** extraction with `qwen3.5:4b`, citation selection with **`neurobrain-selector-v5`**
+(the project default by the user's decision; it passes 9 of 9 gate items but did not meet the rule for replacing v4, see `reports/selector_v5/README.md`), FTS5 search, and Open WebUI as the chat window. Selector v3 is installed in
 Ollama but is not the default (it failed 1 of 9 gate items). v4 is not trained.
 
 Paths used below:
@@ -33,7 +33,7 @@ Paths used below:
    /Users/anmolkumar/Documents/MINORPROJECT-NEUROBRAIN/.claude/worktrees/prototype-remaining-work-c15a7d/scripts/start_prototype.sh
    ```
 
-   It refuses to start if Ollama is closed or `neurobrain-selector-v2` is missing. Leave this terminal open.
+   It refuses to start if Ollama is closed or `neurobrain-selector-v5` is missing. Leave this terminal open.
 5. Open Open WebUI. Its connection to `http://127.0.0.1:8766/v1` already holds the same key, so nothing to paste.
 
 After the final PR is merged (plan item F5), the same two commands work with `scripts/start_prototype.sh` from the

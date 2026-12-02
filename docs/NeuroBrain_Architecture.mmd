@@ -15,7 +15,7 @@ flowchart LR
     Q[Question from Open WebUI\nmodel neurobrain-memory]
     API[chat_api.py\nOpenAI-compatible bridge, port 8766,\nbearer chat key]
     S[Search: FTS5 + stemming + stopwords\ntop five + next-note slot\noptional MiniLM hybrid, off]
-    SEL[Citation selector\nneurobrain-selector-v2, Qwen 3.5 4B + LoRA\nreturns note IDs only]
+    SEL[Citation selector\nneurobrain-selector-v5, Qwen 3.5 4B + LoRA\nreturns note IDs only]
     RC[Re-check: notes still exist\nbefore reply and before sending]
     A[Exact stored quotes with citations\nor: no stored evidence]
 

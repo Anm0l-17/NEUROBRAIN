@@ -44,8 +44,8 @@ How to read it:
 - The only thing keeping v4 in the demo is 2 more outdated-line citations out of 115, far under the pass limit of 28.
   The rule was frozen before training and says one worse count keeps v4; it was not changed after seeing the result.
 - Item 2 fell from 0.917 to 0.877 (needs 0.85): v5 abstains slightly more often when it should answer.
-- The rule decides the demo model only. The project default stays `neurobrain-selector-v2`; changing it is the user's
-  separate decision.
+- The rule decides the demo model only. The project default was moved from `neurobrain-selector-v2` to v5 by the user's
+  decision (below).
 - Raw outputs: `adapter_eval.json`, `adapter_update_eval.json`, `adapter_new_eval.json` in this folder.
 
 ### Override: v5 is used in the demo anyway (the user's decision, 2 December 2026)
@@ -53,8 +53,9 @@ How to read it:
 The verdict above stands: by the frozen rule v5 does **not** replace v4. After being shown it, the user decided to
 break the rule and use v5 as the demo model. Any report must say both: v5 passes 9 of 9 and scores 144/150 on the new
 test, but did not meet the rule's replacement condition (4 outdated lines cited against v4's 2), and was used in the demo
-by the user's choice. `PASS_RULE.md` was not edited. The project default stays `neurobrain-selector-v2` until the user
-says otherwise.
+by the user's choice. `PASS_RULE.md` was not edited. On 2 December the user also set the project default to
+`neurobrain-selector-v5` (`scripts/start_prototype.sh`, `README.md`, the demo runbook, the architecture diagram and the
+model cards); v2 stays installed in Ollama.
 
 To run the demo on v5, set `NEUROBRAIN_SELECTOR_MODEL=neurobrain-selector-v5` before starting `nbchat` or
 `scripts/start_prototype.sh` (the setting is read at start; no code change).

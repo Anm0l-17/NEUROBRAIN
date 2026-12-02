@@ -40,6 +40,15 @@ Short cards for every trained or training-ready part of NeuroBrain. Numbers come
 | Evaluation | **None yet.** It will be scored on v3's unchanged sealed files with the same 9-item gate (`reports/selector_v3/gate.py`) and becomes the default only if all 9 pass [row 13] |
 | Caveat | The teacher rows were shaped after seeing v3's book-club misses, so passing item 8 would be weaker evidence than it was for v3; items 6, 7 and 9 stay the cleaner test (`reports/selector_v4/README.md`) |
 
+## Model card: citation selector v5 (`neurobrain-selector-v5`), project default by the user's decision
+
+| | |
+|---|---|
+| Change from v4 | Data only: knowledge distillation from Claude Opus 5.5 (teacher): 800 scenarios written, 764 kept after a blind second Opus pass and an independent Sonnet review, aimed at v4's weak spots (change questions, several-line answers, direct facts with same-topic distractors). Merged with v4's data; settings unchanged (seed 17, lr 2e-4, rank 16, accumulation 8, one epoch); 5,145 rows, 643 steps, 12,678 s on one T4 |
+| Evaluation | Gate **9 of 9** (v4 8, v2 6); new sealed test (150 questions) **144** exact (v4 131, v2 116); 0 errors. Outdated line cited 4/115 (v4 2/115), abstain precision 0.877 (v4 0.917) (`reports/selector_v5/README.md`) |
+| Rule | Under the rule frozen before training v5 **does not replace v4** (one worse count: outdated lines). The user decided on 2 December 2026 to use v5 in the demo and as the project default anyway |
+| Caveat | The new test was written by Claude Haiku 5.5 (102) and Claude Opus 5.5 (48), the same teacher family as v5's training data, with no human-written questions; the briefs were written after v4's per-kind scores on it were known |
+
 ---
 
 ## Data card: selector data v2 (`data/selector_v2/`)
