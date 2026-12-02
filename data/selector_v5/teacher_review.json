@@ -1,5 +1,5 @@
 {
-  "teacher": "Claude Opus 5.5 (eight fresh runs, one domain each; a ninth run for household life was stopped by a safety check and replaced by a shopping and hobbies run)",
+  "teacher": "Claude Opus 5.5 (eight fresh runs, one domain each; the household-life run was stopped by a safety check and replaced by a shopping and hobbies run)",
   "blind_second_pass": "Claude Opus 5.5 (eight fresh runs, lines shuffled and lettered, kinds not shown)",
   "independent_review": "Claude Sonnet 5.5 (four runs read every agreed row)",
   "written": 800,

@@ -19,8 +19,8 @@ this project's tools. It covers v4 and v5.
 | Labelled them blind (lines shuffled and lettered), five fresh runs; kept only exact agreement | Claude Sonnet 5.5 | 178 |
 | Read every agreed row and dropped arguable ones | Claude Sonnet 5.5 | 163 |
 
-No Opus model wrote, labelled or reviewed a test row. The builder takes 17 of each kind from the 163 (seeded), 102 in
-all. IDs of dropped and disputed rows, with reasons, are in
+These 102 Haiku-written rows were not written, labelled or reviewed by an Opus model. The other 48 test rows were
+written by Opus (next section). The builder takes 17 of each kind from the 163 (seeded), 102 in all. IDs of dropped and disputed rows, with reasons, are in
 [`model_rows_review.json`](../../data/selector_v5/model_rows_review.json).
 
 Limits to state with any score:
@@ -61,9 +61,9 @@ v5 replaces v4 only with at least 131 here (`PASS_RULE.md` section 2). v4's outp
 ## v5 training data
 
 Teacher Claude Opus 5.5 wrote 800 scenarios in eight runs, one domain each (work, shopping and hobbies, school, sport,
-housing, software, community, personal admin). A scenario is a question plus five note lines and the lines to cite. A
-ninth, household-and-family run was stopped by a safety check before it wrote anything; I did not retry that topic and
-replaced it with shopping and hobbies. The teacher never saw the sealed test and the briefs contained none of its rows.
+housing, software, community, personal admin). A scenario is a question plus five note lines and the lines to cite. One of
+the eight runs, household and family life, was stopped by a safety check before it wrote anything; I did not retry that
+topic and replaced that run with shopping and hobbies. The teacher never saw the sealed test and the briefs contained none of its rows.
 
 | Step | Model | Result |
 |---|---|---|
