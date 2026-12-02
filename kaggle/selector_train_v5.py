@@ -26,7 +26,7 @@ import time
 import urllib.request
 from pathlib import Path
 
-COMMIT = "SET-THIS-TO-THE-PUSHED-COMMIT-SHA"
+COMMIT = "7426cd962023fb827a606a34959f28f604199548"
 REPO = "https://raw.githubusercontent.com/Anm0l-17/NEUROBRAIN"
 OUT = Path("/kaggle/working/selector_v5")
 OUT.mkdir(parents=True, exist_ok=True)

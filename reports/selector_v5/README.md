@@ -111,7 +111,7 @@ the notebook editor).
    https://github.com/Anm0l-17/NEUROBRAIN/blob/claude/exciting-hofstadter-e8344a/kaggle/selector_train_v5.ipynb
    (the download button at the top right of the file view). In Kaggle choose **File, Import Notebook** and pick it.
 3. In the right-hand panel set **Accelerator: GPU T4 x1** and **Internet: On**.
-4. In the second code cell, check that the line reads exactly `COMMIT = "<DATA_COMMIT>"`.
+4. In the second code cell, check that the line reads exactly `COMMIT = "7426cd962023fb827a606a34959f28f604199548"`.
 5. Leave `SMOKE = True`. Click **Save Version, Save & Run All**. Wait a few minutes until the log ends with
    `SELECTOR_DONE`. This is a short test run.
 6. Change `SMOKE = True` to `SMOKE = False`. Click **Save Version, Save & Run All** again. You can close the tab; it runs
