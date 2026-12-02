@@ -155,7 +155,7 @@ def save_observation(text, extraction):
         or checked["notes"] != extraction["notes"]
     ):
         raise MemoryError("Observation evidence changed before hosted save")
-    if checked["route"] not in {"selected-file", "page-api", "screen-ocr"}:
+    if checked["route"] not in {"selected-file", "page-api", "screen-ocr", "browser-page"}:
         raise MemoryError("Unsupported hosted observation route")
     checked["status"] = "saved_by_explicit_hosted_request"
     key = [checked["route"], checked["source"]]
