@@ -108,7 +108,14 @@ def generate(text):
     """Extract from each window so later sentences (often the updates) are not skipped."""
     notes = []
     for part in windows(text):
-        found = window_notes(part)
+        try:
+            found = window_notes(part)
+        except MemoryError:
+            # Whole-passage mode keeps every sentence anyway and the model only labels the kind,
+            # so one window the model cannot answer must not fail the whole save.
+            if not keep_all():
+                raise
+            found = []
         # The model sometimes stops partway; ask once more about the sentences it did not quote.
         missed = uncovered(part, found)
         # extract_notes allows 12 notes per window: no call when full, extra ones are cut.
