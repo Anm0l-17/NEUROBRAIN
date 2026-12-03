@@ -87,6 +87,14 @@ class CloudImportTests(unittest.TestCase):
         file_b, _ = self.hosted("changed", [ack], route="selected-file", source="f")
         self.assertEqual(file_a["source_key"], file_b["source_key"])
 
+    def test_a_brave_page_is_saved_hosted_and_a_new_version_keeps_its_source_key(self):
+        ack = {"source_id": "s", "version": 1}
+        a, req = self.hosted("Old price.", [ack], route="browser-page", source="https://example.test/p")
+        b, _ = self.hosted("New price.", [ack], route="browser-page", source="https://example.test/p")
+        self.assertEqual(a["storage"], "supabase")
+        self.assertEqual(a["source_key"], b["source_key"])
+        self.assertEqual(req.call_args.args[0].rsplit("/", 1)[-1], "c2_memory")
+
     def test_hosted_write_failure_is_never_reported_saved_and_retry_is_idempotent(self):
         text = "The amber room is Cedar 417."
         with self.assertRaisesRegex(cloud.MemoryError, "unreachable"):

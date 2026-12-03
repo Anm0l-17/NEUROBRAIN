@@ -1,0 +1,32 @@
+{
+  "written_by": "Claude Haiku 5.5",
+  "blind_labels_by": "Claude Sonnet 5.5",
+  "reviewed_by": "Claude Sonnet 5.5",
+  "written": 184,
+  "labellers_disagreed": [
+    "h3-005",
+    "h3-017",
+    "h3-029",
+    "h3-041",
+    "h4-042",
+    "h5-011"
+  ],
+  "dropped_in_review": {
+    "h1-005": "'why' question: whether the old and new lines are needed is arguable",
+    "h1-011": "'why' question: whether the old and new lines are needed is arguable",
+    "h1-018": "'why' question: whether the old and new lines are needed is arguable",
+    "h1-024": "'why' question: whether the old and new lines are needed is arguable",
+    "h1-028": "'why' question: whether the old and new lines are needed is arguable",
+    "h1-035": "'why' question: whether the old and new lines are needed is arguable",
+    "h1-040": "'why' question: whether the old and new lines are needed is arguable",
+    "h2-004": "phone number that may not be fictional",
+    "h3-012": "the new line alone states the change",
+    "h3-035": "the new line alone states the change",
+    "h4-002": "no line says the named pet is the rabbit",
+    "h4-024": "two lines state the same reason",
+    "h4-040": "a 'none' question a line arguably answers",
+    "h5-004": "a cited line does not name the spare room",
+    "h5-007": "the two lines' dates overlap"
+  },
+  "kept": 163
+}
