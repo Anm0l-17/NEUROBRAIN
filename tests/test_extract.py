@@ -268,6 +268,20 @@ class ExtractionTests(unittest.TestCase):
             extract_notes("Mira likes tea. Parking is free.", "page", "page-api")
         self.assertEqual(request.call_count, 2)
 
+    def test_whole_passage_mode_survives_a_window_the_model_cannot_answer(self):
+        text = "Mira likes tea. Parking is free."
+        with (
+            patch("neurobrain.extract.structured_request", Mock(side_effect=MemoryError("Local extraction failed"))),
+            patch.dict("os.environ", {"NEUROBRAIN_KEEP_ALL": "1"}),
+        ):
+            saved = extract_notes(text, "page", "page-api")
+        self.assertEqual([n["text"] for n in saved["notes"]], ["Mira likes tea.", "Parking is free."])
+        with (
+            patch("neurobrain.extract.structured_request", Mock(side_effect=MemoryError("Local extraction failed"))),
+            self.assertRaises(MemoryError),
+        ):
+            extract_notes(text, "page", "page-api")
+
     def test_second_call_never_pushes_a_window_past_twelve_notes(self):
         text = "Mira likes tea. Parking is free."
         first = [{"kind": "fact", "quote": "Mira likes tea."}] * 11
