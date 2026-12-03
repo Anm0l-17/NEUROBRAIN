@@ -25,9 +25,11 @@ The first time, click **Save from Notion**, paste your Notion token (it stays hi
 
 Every sentence of the page is kept. Dividers, images and bookmarks are skipped; indents, tables and @ mentions are not readable, so use plain lines.
 
-## Save from screen
+## Save from VS Code and the browser
 
-Open your note in its own VS Code window with the side bar hidden (Cmd+B). Click **Save from screen**, type the window's name (for example `teal-kite.md`), press **Start**, then click your VS Code window within 5 seconds and stay on it until you hear a sound. The first time, macOS asks whether NeuroBrain may record the screen: allow it under System Settings, then quit and reopen NeuroBrain.
+**Save from VS Code:** open your note in VS Code, press the button, then click the VS Code window within 20 seconds and stay on it until you hear a sound. NeuroBrain reads the text in the editor once (not the side bar, tabs or terminal). The first time, macOS asks whether NeuroBrain may record the screen: allow it under System Settings, then quit and reopen NeuroBrain.
+
+**Save from browser:** open the page in a normal (not private) Brave window and press the button. If you highlighted text, only that is saved; otherwise NeuroBrain keeps the page's article paragraphs. The first time, macOS asks whether NeuroBrain may control Brave: click OK, and in Brave turn on View, Developer, Allow JavaScript from Apple Events. Google Docs and Slides can't be read; paste them into Notion instead.
 
 ## Forget
 
@@ -50,7 +52,7 @@ The same notes are also available in Open WebUI (**Settings** has a link): start
 | "Notion did not accept the token" | Connect Notion again with the right token (**Settings**, **Change token or page**). |
 | "Notion can't find that page" | Check the link, and in Notion add your connection to the page (••• then Connections). |
 | "You forgot this exact text earlier" | Change a word on the page, then save again. |
-| "I couldn't read that window" | Check the window name is exact, VS Code was in front, and NeuroBrain is allowed under Screen Recording. |
+| "I couldn't read the VS Code window" | Keep VS Code in front while it reads, and check NeuroBrain is allowed under Screen Recording. |
 | "NeuroBrain stopped" message | Quit and open NeuroBrain again. Details are in `.neurobrain/app.log`. |
 
 To stop NeuroBrain, press Cmd+Q (or right-click its Dock icon, then Quit). Clicking the Dock icon again brings the page back.

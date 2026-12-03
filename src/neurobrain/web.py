@@ -159,9 +159,7 @@ def create_server(
                     "/api/ask": lambda: control.ask(
                         payload.get("question", ""), payload.get("mode", "quotes")
                     ),
-                    "/api/screen/save": lambda: control.save_screen(
-                        payload.get("title", "")
-                    ),
+                    "/api/save/front": lambda: control.save_front(payload.get("kind", "")),
                     "/api/practice": lambda: control.set_practice(
                         payload.get("on") == "yes"
                     ),

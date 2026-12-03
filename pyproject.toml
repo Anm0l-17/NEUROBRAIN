@@ -17,7 +17,7 @@ neurobrain-test = "neurobrain.chat:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-neurobrain = ["index.html"]
+neurobrain = ["index.html", "page_blocks.js"]
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]
