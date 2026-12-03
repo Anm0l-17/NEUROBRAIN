@@ -6,7 +6,7 @@ from pathlib import Path
 from unittest.mock import Mock, patch
 
 from neurobrain.core import MemoryError, MemoryStore
-from neurobrain.extract import answer, extract_notes
+from neurobrain.extract import answer, explain, extract_notes
 
 
 class ExtractionTests(unittest.TestCase):
@@ -560,3 +560,218 @@ class ExtractionTests(unittest.TestCase):
         self.assertEqual(len(result["notes"]), 1)
         with self.assertRaises(MemoryError):
             extract_notes(text, "page", "page-api", lambda _: {"notes": [quote] * (count + 1)})
+
+
+class QuoteMatchingTests(unittest.TestCase):
+    """The model swaps quote marks and dashes, or stops a quote before a source quote mark."""
+
+    def test_single_quotes_for_double_are_stored_as_the_source_span(self):
+        text = 'The grove is called "Wood Wide Web." It is old.'
+        quote = "The grove is called 'Wood Wide Web.'"
+        result = extract_notes(text, "fixture", "page-api", lambda _: {"notes": [{"kind": "fact", "quote": quote}]})
+        self.assertEqual(result["notes"][0]["text"], 'The grove is called "Wood Wide Web."')
+
+    def test_quote_cut_before_source_quote_mark_runs_to_sentence_end(self):
+        text = 'Often nicknamed the "Wood Wide Web." Next sentence.'
+        quote = "Often nicknamed the "
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            with MemoryStore(root / "memory.sqlite3", root) as store:
+                extraction = extract_notes(text, "fixture", "page-api", lambda _: {"notes": [{"kind": "fact", "quote": quote}]})
+                self.assertEqual(extraction["notes"][0]["text"], 'Often nicknamed the "Wood Wide Web."')
+                store.import_observation(text, extraction)
+
+    def test_extension_skips_abbreviation_inside_quotes_and_stops_at_line_end(self):
+        text = 'He was called "Mr. Smith" forever.\nNext line here.'
+        extraction = extract_notes(text, "fixture", "page-api", lambda _: {"notes": [{"kind": "fact", "quote": 'He was called '}]})
+        self.assertEqual(extraction["notes"][0]["text"], 'He was called "Mr. Smith" forever.')
+        text = 'Nicknamed the "Wood Wide Web"\nSecond line no stop\nfar away end.'
+        extraction = extract_notes(text, "fixture", "page-api", lambda _: {"notes": [{"kind": "fact", "quote": "Nicknamed the "}]})
+        self.assertNotIn("\n", extraction["notes"][0]["text"])
+
+    def test_single_quoted_abbreviation_and_whole_sentence_are_not_overgrown(self):
+        text = "He was called 'Mr. Smith' forever. End."
+        extraction = extract_notes(text, "fixture", "page-api", lambda _: {"notes": [{"kind": "fact", "quote": "He was called "}]})
+        self.assertEqual(extraction["notes"][0]["text"], "He was called 'Mr. Smith' forever.")
+        text = 'It rained. "Hello," she said. End.'
+        extraction = extract_notes(text, "fixture", "page-api", lambda _: {"notes": [{"kind": "fact", "quote": "It rained. "}]})
+        self.assertEqual(extraction["notes"][0]["text"], "It rained. ")
+
+    def test_contraction_apostrophe_does_not_block_extension(self):
+        text = 'It\'s often nicknamed the "Wood Wide Web." Next.'
+        extraction = extract_notes(text, "fixture", "page-api", lambda _: {"notes": [{"kind": "fact", "quote": "It's often nicknamed the "}]})
+        self.assertEqual(extraction["notes"][0]["text"], 'It\'s often nicknamed the "Wood Wide Web."')
+
+
+class KeepAllTests(unittest.TestCase):
+    """NEUROBRAIN_KEEP_ALL=1: every sentence of a passage is saved, whatever the model picks."""
+
+    TEXT = (
+        "Dr. Lee tends a garden, e.g. figs and beans.\n"
+        "I used to think this was boring. That makes it faster but unreliable.\n"
+        + "\n".join(f"Bed {n} holds herbs." for n in range(14))
+    )
+
+    def test_every_sentence_is_saved_and_the_model_only_labels(self):
+        from neurobrain import extract
+
+        picked = {"notes": [{"kind": "preference", "quote": "I used to think this was boring."}]}
+        with patch.dict(os.environ, {"NEUROBRAIN_KEEP_ALL": "1"}), patch.object(
+            extract, "generate_window", return_value=picked
+        ), tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            extraction = extract_notes(self.TEXT, "page", "page-api", extract.generate)
+            with MemoryStore(root / "memory.sqlite3", root) as store:
+                saved = store.import_observation(self.TEXT, extraction)
+        texts = [n["text"] for n in extraction["notes"]]
+        self.assertEqual(
+            texts[:3],
+            [
+                "Dr. Lee tends a garden, e.g. figs and beans.",
+                "I used to think this was boring.",
+                "That makes it faster but unreliable.",
+            ],
+        )
+        self.assertEqual(len(texts), 17)
+        self.assertEqual(saved["chunks"], 17)
+        self.assertEqual(
+            [n["kind"] for n in extraction["notes"][:3]], ["fact", "preference", "fact"]
+        )
+
+    def test_repeats_and_earlier_words_keep_their_own_place(self):
+        from neurobrain import extract
+
+        text = (
+            "I love New York. New York.\nTrees grow tall.\nTrees\n"
+            "I like tea. No. 7 won. I like tea.\n1. See Fig. 3 now."
+        )
+        with patch.dict(os.environ, {"NEUROBRAIN_KEEP_ALL": "1"}), patch.object(
+            extract, "generate_window", return_value={"notes": []}
+        ), tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            extraction = extract_notes(text, "page", "page-api", extract.generate)
+            with MemoryStore(root / "memory.sqlite3", root) as store:
+                store.import_observation(text, extraction)
+        notes = extraction["notes"]
+        self.assertEqual([n["text"] for n in notes], extract.sentences(text))
+        self.assertIn("No. 7 won.", [n["text"] for n in notes])
+        self.assertIn("1. See Fig. 3 now.", [n["text"] for n in notes])
+        starts = [n["char_start"] for n in notes]
+        self.assertEqual(starts, sorted(set(starts)))
+        self.assertEqual([n["line_start"] for n in notes], [1, 1, 2, 3, 4, 4, 4, 5])
+
+    def test_default_mode_stays_selective(self):
+        from neurobrain import extract
+
+        with patch.dict(os.environ, {}, clear=True), patch.object(
+            extract, "generate_window", return_value={"notes": []}
+        ):
+            self.assertEqual(extract.generate(self.TEXT)["notes"], [])
+
+
+class BroadQuestionTests(unittest.TestCase):
+    """NEUROBRAIN_BROAD_RETRY=1: a refused "What is X?" is asked again as "Tell me about X"."""
+
+    def ask(self, question, enabled=True, retry_reply=None):
+        asked = []
+
+        def requester(payload):
+            body = json.loads(payload["messages"][1]["content"])
+            asked.append(body["question"])
+            ids = [e["citation"] for e in body["evidence"]]
+            if not body["question"].startswith("Tell me about"):
+                return {"citations": []}
+            if isinstance(retry_reply, Exception):
+                raise retry_reply
+            return {"citations": ids[:1]} if retry_reply is None else retry_reply
+
+        text = "Coral reefs shelter many species. Tannins make leaves bitter."
+        env = {"NEUROBRAIN_BROAD_RETRY": "1"} if enabled else {}
+        with patch.dict(os.environ, env, clear=True), tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            with MemoryStore(root / "memory.sqlite3", root) as store:
+                notes = [{"kind": "fact", "quote": s} for s in text.split(". ")]
+                store.import_observation(
+                    text, extract_notes(text, "page", "page-api", lambda _: {"notes": notes})
+                )
+                return answer(store, question, requester), asked
+
+    def test_a_refused_definition_question_is_retried_once(self):
+        for question in ("what are coral reefs", "What is a coral reef?", "What is a coral reef."):
+            result, asked = self.ask(question)
+            self.assertEqual(result["status"], "supported_excerpts")
+            self.assertEqual(len(asked), 2)
+            self.assertTrue(asked[1].startswith("Tell me about coral reef"))
+
+    def test_other_questions_and_unknown_topics_stay_refused(self):
+        for question in (
+            "What are tannins for?",
+            "What is a black hole?",
+            "What is a coral submarine?",
+            "Who invented coral reefs?",
+        ):
+            result, asked = self.ask(question)
+            # No retry; a question with no matching note never reaches the selector at all.
+            self.assertEqual(result["status"], "no_evidence", question)
+            self.assertLessEqual(len(asked), 1, question)
+
+    def test_a_failed_retry_keeps_no_evidence(self):
+        for reply in (MemoryError("timeout"), {}, {"citations": ["made-up"]}):
+            result, asked = self.ask("What is a coral reef?", retry_reply=reply)
+            self.assertEqual((result["status"], len(asked)), ("no_evidence", 2), reply)
+
+    def test_off_by_default(self):
+        result, asked = self.ask("What is a coral reef?", enabled=False)
+        self.assertEqual((result["status"], len(asked)), ("no_evidence", 1))
+
+
+class ExplainTests(unittest.TestCase):
+    """neurobrain-explain: the local model writes, but only over notes that still exist."""
+
+    def run_explain(self, reply, forget=False, pick=0):
+        text = "Corals expel algae in warm water. A bleached coral starves."
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            with MemoryStore(root / "memory.sqlite3", root) as store:
+                notes = [{"kind": "fact", "quote": s} for s in text.split(". ")]
+                saved = store.import_observation(
+                    text, extract_notes(text, "page", "page-api", lambda _: {"notes": notes})
+                )
+
+                def requester(payload):
+                    properties = payload["format"]["properties"]
+                    ids = properties["citations"]["items"]["enum"]
+                    if "answer" not in properties:  # the selector's turn
+                        return {"citations": ids[:pick]}
+                    if forget:
+                        store.db.execute("DELETE FROM chunks WHERE source_id=?", (saved["source_id"],))
+                        store.db.commit()
+                    return reply(ids)
+
+                return explain(store, "What happens to a warm coral?", requester)
+
+    def test_a_cited_answer_is_returned_with_its_notes(self):
+        result = self.run_explain(lambda ids: {"answer": " It starves. ", "citations": [ids[0], ids[0]]})
+        self.assertEqual((result["status"], result["text"], len(result["cited"])), ("explained", "It starves.", 1))
+        self.assertEqual(len(result["answers"]), 2)
+
+    def test_odd_citation_shapes_do_not_break_the_order(self):
+        from neurobrain.extract import _page_order
+
+        rows = [{"citation": c} for c in ("s:12", "abc", "a:b", "s:3", 7)]
+        self.assertEqual([r["citation"] for r in sorted(rows, key=_page_order)], ["abc", "a:b", "s:3", 7, "s:12"])
+
+    def test_the_writer_sees_only_what_the_selector_picked(self):
+        result = self.run_explain(lambda ids: {"answer": "ok", "citations": ids}, pick=1)
+        self.assertEqual((len(result["answers"]), len(result["cited"])), (1, 1))
+
+    def test_an_answer_without_a_note_is_not_shown(self):
+        for reply in ({"answer": "Corals are blue.", "citations": []}, {"answer": " ", "citations": []}):
+            self.assertEqual(self.run_explain(lambda _: reply)["status"], "no_evidence")
+
+    def test_malformed_unknown_or_forgotten_evidence_raises(self):
+        for reply in (lambda _: {"answer": "x", "citations": ["made-up"]}, lambda _: {"citations": []}):
+            with self.assertRaises(MemoryError):
+                self.run_explain(reply)
+        with self.assertRaises(MemoryError):
+            self.run_explain(lambda ids: {"answer": "It starves.", "citations": ids[:1]}, forget=True)

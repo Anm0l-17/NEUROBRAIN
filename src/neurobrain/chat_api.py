@@ -15,9 +15,11 @@ from uuid import uuid4
 
 from .cloud import HostedMemory
 from .core import MemoryError, MemoryStore
-from .extract import answer, search_evidence
+from .extract import answer, explain, search_evidence
 
 MODEL = "neurobrain-memory"
+# Opt-in (NEUROBRAIN_EXPLAIN=1): the local model writes the answer; the notes it used are listed.
+EXPLAIN_MODEL = "neurobrain-explain"
 
 
 _PERSONAL = re.compile(r"\b(it|its|they|their|them)\b", re.I)
@@ -48,7 +50,32 @@ def literal(text):
     return re.sub(r"([\\`*_{}\[\]()#+.!|>~\-])", r"\\\1", html.escape(text))
 
 
-def create_server(db, notes_root, token, port=8766, answerer=answer, hosted=False):
+def quoted(rows):
+    return "\n\n".join(
+        f"{literal(r['text'])}\n\n[{r['citation']}] (lines {r['line_start']}-{r['line_end']})"
+        + (
+            f"\nSource: {literal(r['observation']['source'])} ({literal(r['observation']['route'])})"
+            if r.get("observation")
+            else ""
+        )
+        for r in rows
+    )
+
+
+def render(result):
+    if result.get("status") != "explained":
+        return quoted(result["answers"]) or "I could not find stored evidence that answers this question."
+    cited = [r for r in result["answers"] if r["citation"] in result["cited"]]
+    return (
+        literal(result["text"])
+        + "\n\n---\n\n**Written by the local model, so check it against these saved notes:**\n\n"
+        + quoted(cited)
+    )
+
+
+def create_server(
+    db, notes_root, token, port=8766, answerer=answer, hosted=False, explainer=explain
+):
     if len(token) < 24:
         raise MemoryError("Set NEUROBRAIN_CHAT_KEY to at least 24 characters")
 
@@ -57,6 +84,9 @@ def create_server(db, notes_root, token, port=8766, answerer=answer, hosted=Fals
 
     with open_store():
         pass
+    answerers = {MODEL: answerer}
+    if os.environ.get("NEUROBRAIN_EXPLAIN") == "1":
+        answerers[EXPLAIN_MODEL] = explainer
 
     class Handler(BaseHTTPRequestHandler):
         def setup(self):
@@ -125,12 +155,8 @@ def create_server(db, notes_root, token, port=8766, answerer=answer, hosted=Fals
                 {
                     "object": "list",
                     "data": [
-                        {
-                            "id": MODEL,
-                            "object": "model",
-                            "created": 0,
-                            "owned_by": "local",
-                        }
+                        {"id": name, "object": "model", "created": 0, "owned_by": "local"}
+                        for name in answerers
                     ],
                 },
             )
@@ -146,7 +172,8 @@ def create_server(db, notes_root, token, port=8766, answerer=answer, hosted=Fals
                 if not 0 < length <= 65536 or self.headers.get("Transfer-Encoding"):
                     raise ValueError
                 data = json.loads(self.rfile.read(length))
-                if not isinstance(data, dict) or data.get("model") != MODEL:
+                model = data.get("model") if isinstance(data, dict) else None
+                if not isinstance(model, str) or model not in answerers:
                     raise ValueError
                 messages = data.get("messages")
                 if not isinstance(messages, list) or not messages:
@@ -185,26 +212,15 @@ def create_server(db, notes_root, token, port=8766, answerer=answer, hosted=Fals
                 return
             try:
                 with open_store() as store:
-                    result = answerer(store, question)
-                text = (
-                    "\n\n".join(
-                        f"{literal(r['text'])}\n\n[{r['citation']}] (lines {r['line_start']}-{r['line_end']})"
-                        + (
-                            f"\nSource: {literal(r['observation']['source'])} ({literal(r['observation']['route'])})"
-                            if r.get("observation")
-                            else ""
-                        )
-                        for r in result["answers"]
-                    )
-                    or "I could not find stored evidence that answers this question."
-                )
+                    result = answerers[model](store, question)
+                text = render(result)
             except (MemoryError, sqlite3.Error, OSError, ValueError):
                 self.send(503, {"error": {"message": "Evidence service unavailable"}})
                 return
             common = {
                 "id": "chatcmpl-" + uuid4().hex,
                 "created": int(time.time()),
-                "model": MODEL,
+                "model": model,
             }
             if data.get("stream"):
                 chunks = [

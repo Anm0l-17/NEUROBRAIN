@@ -110,6 +110,55 @@ class ChatAPITests(unittest.TestCase):
                         root / "u.sqlite3", root, key, 0, answerer, hosted=True
                     )
 
+    def test_explain_model_is_opt_in_and_lists_the_notes_it_used(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp).resolve()
+            db = root / "memory.sqlite3"
+            note = root / "demo.md"
+            note.write_text("The demo is on Friday.")
+            with MemoryStore(db, root) as store:
+                source = store.import_note(note)["source_id"]
+            key = "test-only-" * 4
+
+            def explainer(store, question):
+                rows = store.search(question)
+                return {
+                    "status": "explained",
+                    "text": "<b>Friday</b> [link](http://x)",
+                    "answers": rows,
+                    "cited": [rows[0]["citation"]],
+                }
+
+            for flag, names in (("0", [MODEL]), ("1", [MODEL, "neurobrain-explain"])):
+                with patch.dict(os.environ, {"NEUROBRAIN_EXPLAIN": flag}):
+                    server = create_server(db, root, key, 0, explainer=explainer)
+                thread = threading.Thread(target=server.serve_forever)
+                thread.start()
+                try:
+                    headers = {"Authorization": "Bearer " + key, "Content-Type": "application/json"}
+                    base = f"http://127.0.0.1:{server.server_port}/v1"
+                    with urlopen(Request(base + "/models", headers=headers), timeout=5) as reply:
+                        self.assertEqual([m["id"] for m in json.load(reply)["data"]], names)
+                    body = dict(model="neurobrain-explain", messages=[dict(role="user", content="Friday")])
+                    request = Request(base + "/chat/completions", json.dumps(body).encode(), headers)
+                    if flag == "0":
+                        with self.assertRaises(HTTPError) as error:
+                            urlopen(request, timeout=5)
+                        self.assertEqual(error.exception.code, 400)
+                        continue
+                    with urlopen(request, timeout=5) as reply:
+                        answered = json.load(reply)
+                    content = answered["choices"][0]["message"]["content"]
+                    self.assertEqual(answered["model"], "neurobrain-explain")
+                    self.assertNotIn("<b>", content)
+                    self.assertNotIn("](http", content)
+                    self.assertIn("check it against these saved notes", content)
+                    self.assertIn(source, content)
+                finally:
+                    server.shutdown()
+                    server.server_close()
+                    thread.join()
+
     def test_auth_discovery_streaming_and_forgetting(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp).resolve()

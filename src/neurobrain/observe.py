@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import re
 import select
 import sqlite3
 import sys
@@ -14,6 +15,24 @@ from .cloud import request, setting
 from .core import MemoryError, MemoryStore, NotePolicy, digest, now
 
 
+def page_id(link):
+    """The page ID from a Notion link, a bare 32-character ID or a dashed UUID."""
+    if link is None or not link.strip():
+        raise MemoryError("Paste the Notion page link first.")
+    link = link.strip()
+    # A page opened as a peek from a database names the page in "p=", after the database.
+    peek = re.search(r"[?&]p=([0-9a-fA-F-]{32,36})", link)
+    path = (peek.group(1) if peek else re.split(r"[?#]", link)[0]).lower()
+    found = re.findall(
+        r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", path
+    ) or re.findall(r"(?<![0-9a-f])[0-9a-f]{32}(?![0-9a-f])", path)
+    if not found:
+        raise MemoryError(
+            "That link has no Notion page ID. In Notion use ••• then Copy link."
+        )
+    return str(UUID(found[-1]))
+
+
 def notion_text(page):
     url = f"https://api.notion.com/v1/blocks/{UUID(page)}/children?"
     token = setting("NEUROBRAIN_NOTION_TOKEN")
@@ -22,11 +41,30 @@ def notion_text(page):
     size = 0
     cursors = set()
     while True:
-        result = request(
-            url + urlencode(params), token, headers={"Notion-Version": "2022-06-28"}
-        )
+        try:
+            result = request(
+                url + urlencode(params), token, headers={"Notion-Version": "2022-06-28"}
+            )
+        except MemoryError as exc:
+            if "HTTP 401" not in str(exc):
+                raise
+            # The shared message names the hosted-storage token, not this one.
+            raise MemoryError("Notion refused the token (HTTP 401). Run nbsetup again.") from exc
         for block in result["results"]:
             kind = block["type"]
+            # These carry no passage text; web pastes often bring them along.
+            if not block["has_children"] and kind in {
+                "divider",
+                "image",
+                "video",
+                "file",
+                "pdf",
+                "bookmark",
+                "embed",
+                "table_of_contents",
+                "breadcrumb",
+            }:
+                continue
             if block["has_children"] or kind not in {
                 "paragraph",
                 "heading_1",
@@ -36,9 +74,14 @@ def notion_text(page):
                 "bulleted_list_item",
                 "numbered_list_item",
                 "quote",
+                "callout",
+                "toggle",
+                "code",
             }:
+                found = f"{'nested content under' if block['has_children'] else 'block type'} '{kind}'"
                 raise MemoryError(
                     "Use a flat demo page containing only supported text blocks"
+                    f" (found {found}: remove it, then save again)"
                 )
             line = "".join(span["plain_text"] for span in block[kind]["rich_text"])
             size += len(line.encode()) + 1
@@ -132,7 +175,8 @@ def main(argv=None):
     args = parser.parse_args(argv)
     try:
         screen = None
-        if args.file:
+        # "is not None": an empty --notion-page "" must not fall through to screen capture.
+        if args.file is not None:
             path = args.file.expanduser().absolute()
             if path.suffix.lower() != ".md" or any(
                 p.startswith(".") for p in path.parts
@@ -143,8 +187,8 @@ def main(argv=None):
 
             def read():
                 return policy.read(path)[1]
-        elif args.notion_page:
-            ref = str(UUID(args.notion_page))
+        elif args.notion_page is not None:
+            ref = page_id(args.notion_page)
             app, route = "Notion", "page-api"
 
             def read():
