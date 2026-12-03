@@ -146,6 +146,16 @@ def main(argv=None):
     source.add_argument(
         "--screen-title", help="Exact approved VS Code foreground window title"
     )
+    source.add_argument(
+        "--vscode",
+        action="store_true",
+        help="Read the editor text of the VS Code window in front after five seconds, once",
+    )
+    source.add_argument(
+        "--browser",
+        action="store_true",
+        help="Save the text highlighted in the front Brave window, once",
+    )
     parser.add_argument(
         "--watch", action="store_true", help="Interactive five-minute session"
     )
@@ -193,6 +203,22 @@ def main(argv=None):
 
             def read():
                 return notion_text(ref)
+        elif args.vscode or args.browser:
+            if args.watch:
+                raise MemoryError("This source is read once; remove --watch")
+            if args.vscode:
+                from .screen import EditorReader
+
+                ref, captured = EditorReader().read()
+                app, route = "VS Code", "screen-ocr"
+            else:
+                from .browser import read_page
+
+                ref, captured = read_page()
+                app, route = "Brave", "browser-page"
+
+            def read():
+                return captured
         else:
             from .screen import ScreenReader
 

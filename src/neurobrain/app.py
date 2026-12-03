@@ -36,8 +36,9 @@ PLAIN = [
     ("Local extraction failed", "The model on this Mac didn't answer. Make sure Ollama is open and its models are installed (Settings shows which), then try again."),
     ("Cloud service unreachable", "I can't reach Notion. Check the internet connection and try again."),
     ("Screen helper unavailable", "The screen reader isn't built yet. Ask the developer to run the build step."),
-    ("Screen observation stopped", "I couldn't read that window. Check that the window name is exact, that VS Code was in front, and that NeuroBrain is allowed under Screen Recording."),
-    ("Approved window changed", "The VS Code window changed. Press Save from screen again."),
+    ("Screen reading stopped", "I couldn't read the VS Code window. Keep it in front while it reads, and check that NeuroBrain is allowed under Screen Recording."),
+    ("Screen Recording", "NeuroBrain isn't allowed to read the screen yet. Turn it on in System Settings, Privacy & Security, Screen Recording, then reopen NeuroBrain."),
+    ("did not come to the front", "VS Code didn't come to the front in time. Press the button, then click your VS Code window."),
     ("do-not-store", "That text is marked do-not-store, so I saved nothing."),
     ("unsupported citation", "I couldn't put a trustworthy answer together this time. Please ask again."),
     ("explanation was malformed", "I couldn't put a trustworthy answer together this time. Please ask again."),
@@ -70,7 +71,7 @@ def source_line(row):
     seen = row.get("observation") or {}
     route, name = seen.get("route"), seen.get("source") or row.get("source") or row.get("path", "")
     where = {"page-api": "Notion page", "browser-page": "Web page"}.get(route) or (
-        f"Screen: {name}" if route == "screen-ocr" else Path(name).name
+        f"VS Code: {name}" if route == "screen-ocr" else Path(name).name
     )
     first, last = row["line_start"], row["line_end"]
     return {"text": row["text"], "from": where, "lines": f"line {first}" if first == last else f"lines {first}-{last}"}
@@ -221,12 +222,12 @@ class Control:
         token = self.token_file.read_text().strip()
         return self._observe(["--notion-page", page], NEUROBRAIN_NOTION_TOKEN=token)
 
-    def save_screen(self, title):
-        if not title.strip():
-            raise MemoryError("Type the VS Code window name first.")
-        self._save_settings(window=title)
+    def save_front(self, kind):
+        """Read the VS Code editor or the highlighted text in Brave once, then save it."""
+        if kind not in ("vscode", "browser"):
+            raise MemoryError("Choose VS Code or the browser.")
         try:
-            result = self._observe([f"--screen-title={title}"])
+            result = self._observe([f"--{kind}"])
         except MemoryError:
             self._sound("Basso")
             raise

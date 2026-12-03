@@ -153,8 +153,21 @@ class ControlTests(unittest.TestCase):
                 self.assertRaisesRegex(MemoryError, expected),
             ):
                 self.control.save_page("yes")
-        with self.assertRaisesRegex(MemoryError, "window name"):
-            self.control.save_screen("  ")
+        with self.assertRaisesRegex(MemoryError, "VS Code or the browser"):
+            self.control.save_front("notes")
+        for stderr, expected in (
+            ("Screen reading stopped (Capture error)", "Keep it in front"),
+            ("VS Code did not come to the front within 20 seconds", "click your VS Code window"),
+        ):
+            with (
+                patch("neurobrain.app.subprocess.run", return_value=self.observed(stderr=stderr, code=1)),
+                self.assertRaisesRegex(MemoryError, expected),
+            ):
+                self.control.save_front("vscode")
+        line = json.dumps({"extraction": {"notes": [{"text": "Kept sentence."}]}})
+        with patch("neurobrain.app.subprocess.run", return_value=self.observed(line + "\n")) as run:
+            self.assertEqual(self.control.save_front("browser"), {"notes": ["Kept sentence."]})
+        self.assertIn("--browser", run.call_args.args[0])
 
     def test_failed_practice_switch_keeps_the_chat(self):
         self.db.write_bytes(b"not a database")

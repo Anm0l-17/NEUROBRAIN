@@ -80,7 +80,8 @@
   <div class="name">NeuroBrain</div>
   <button class="item act" id="new-chat">New chat</button>
   <button class="item act" id="save-notion">Save from Notion</button>
-  <button class="item act" id="save-screen">Save from screen</button>
+  <button class="item act" id="save-vscode">Save from VS Code</button>
+  <button class="item act" id="save-browser">Save from browser</button>
   <h2>Saved notes</h2>
   <div id="sources"></div>
   <div class="foot">
@@ -121,13 +122,6 @@
     <label for="link">Page link</label><input id="link" autocomplete="off" maxlength="2000" placeholder="In Notion: ••• then Copy link">
     <p class="soft">Already connected? Leave the token empty to change only the page. Plain lines work best: no indents, tables or @ mentions.</p>
     <div class="actions"><button class="primary">Connect and save</button><button type="button" class="plain" id="notion-cancel">Cancel</button></div>
-  </form></dialog>
-
-<dialog id="screen"><h3>Save from your screen</h3>
-  <p class="soft">Open your note in its own VS Code window with the side bar hidden (Cmd+B). Then press Start and click that window within 5 seconds. Stay on it until you hear a sound.</p>
-  <form id="screen-form">
-    <label for="window">VS Code window name</label><input id="window" maxlength="500" placeholder="teal-kite.md">
-    <div class="actions"><button class="primary">Start</button><button type="button" class="plain" id="screen-cancel">Cancel</button></div>
   </form></dialog>
 
 <dialog id="settings"><h3>Settings</h3>
@@ -218,7 +212,7 @@ byId('mode-quotes').onclick=()=>setMode('quotes');byId('mode-written').onclick=(
 function label(source){
   const o=source.observation;if(!o)return 'File: '+source.path.split('/').pop();
   if(o.route==='page-api')return 'Notion page';if(o.route==='browser-page')return 'Web page';
-  if(o.route==='screen-ocr')return 'Screen: '+o.source;return 'File: '+o.source.split('/').pop();
+  if(o.route==='screen-ocr')return 'VS Code: '+o.source;if(o.route==='browser-page')return 'Web page: '+o.source;return 'File: '+o.source.split('/').pop();
 }
 async function loadStatus(){
   state=await api('/api/status');
@@ -230,7 +224,6 @@ async function loadStatus(){
   byId('notion-state').textContent=state.notion&&state.page?'Connected to the page ending …'+state.page.slice(-6)+'.':'Not connected yet.';
   byId('practice-banner').hidden=!state.practice;
   byId('practice').textContent=state.practice?'Turn practice off':'Turn practice on';
-  if(!byId('window').value)byId('window').value=state.window;
   const missing=Object.entries(state.models).filter(([,ok])=>!ok).map(([m])=>m);
   const ready=byId('ready');
   ready.className=!state.ollama||missing.length?'problem':'';
@@ -285,16 +278,13 @@ byId('notion-form').onsubmit=event=>{
   });
 };
 byId('notion-cancel').onclick=()=>byId('notion').close();
-byId('screen-form').onsubmit=event=>{
-  event.preventDefault();const title=byId('window').value;byId('screen').close();
-  job('Click your VS Code window now, and stay on it until you hear a sound',async()=>{
-    const n=(await api('/api/screen/save',{title})).notes;
-    return {text:n.length?`Saved ${plural(n.length,'note')} from your screen. You can ask about them now.`:"I read the window, but didn't find anything worth keeping on it.",notes:n};
-  });
-};
-byId('screen-cancel').onclick=()=>byId('screen').close();
+const saveFront=(kind,wait,from)=>job(wait,async()=>{
+  const n=(await api('/api/save/front',{kind})).notes;
+  return {text:n.length?`Saved ${plural(n.length,'note')} from ${from}. You can ask about them now.`:`I read ${from}, but didn't find anything worth keeping.`,notes:n};
+});
 byId('save-notion').onclick=saveFromNotion;byId('empty-save').onclick=saveFromNotion;
-byId('save-screen').onclick=()=>{closeSide();byId('screen').showModal();byId('window').focus();};
+byId('save-vscode').onclick=()=>{closeSide();saveFront('vscode','Click your VS Code window now, and stay on it until you hear a sound','your VS Code window');};
+byId('save-browser').onclick=()=>{closeSide();saveFront('browser','Reading the page in Brave. If you highlighted text, I save only that','the Brave page');};
 
 // Settings, practice and the side bar
 byId('open-settings').onclick=()=>{closeSide();byId('settings').showModal();};
