@@ -41,11 +41,30 @@ def notion_text(page):
     size = 0
     cursors = set()
     while True:
-        result = request(
-            url + urlencode(params), token, headers={"Notion-Version": "2022-06-28"}
-        )
+        try:
+            result = request(
+                url + urlencode(params), token, headers={"Notion-Version": "2022-06-28"}
+            )
+        except MemoryError as exc:
+            if "HTTP 401" not in str(exc):
+                raise
+            # The shared message names the hosted-storage token, not this one.
+            raise MemoryError("Notion refused the token (HTTP 401). Run nbsetup again.") from exc
         for block in result["results"]:
             kind = block["type"]
+            # These carry no passage text; web pastes often bring them along.
+            if not block["has_children"] and kind in {
+                "divider",
+                "image",
+                "video",
+                "file",
+                "pdf",
+                "bookmark",
+                "embed",
+                "table_of_contents",
+                "breadcrumb",
+            }:
+                continue
             if block["has_children"] or kind not in {
                 "paragraph",
                 "heading_1",
@@ -55,9 +74,14 @@ def notion_text(page):
                 "bulleted_list_item",
                 "numbered_list_item",
                 "quote",
+                "callout",
+                "toggle",
+                "code",
             }:
+                found = f"{'nested content under' if block['has_children'] else 'block type'} '{kind}'"
                 raise MemoryError(
                     "Use a flat demo page containing only supported text blocks"
+                    f" (found {found}: remove it, then save again)"
                 )
             line = "".join(span["plain_text"] for span in block[kind]["rich_text"])
             size += len(line.encode()) + 1
