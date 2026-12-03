@@ -208,13 +208,18 @@ def main(argv=None):
                 raise MemoryError("This source is read once; remove --watch")
             if args.vscode:
                 from .screen import EditorReader
+                from .understand import write_notes
 
-                ref, captured = EditorReader().read()
+                ref, captured = EditorReader().read(whole=True)
                 app, route = "VS Code", "screen-ocr"
+                captured = write_notes("code", captured)
             else:
                 from .browser import read_page
 
-                ref, captured = read_page()
+                from .understand import write_notes
+
+                # A highlight is the user's own words and is saved as it is; a whole page is written up.
+                ref, captured = read_page(write=lambda raw: write_notes("page", raw))
                 app, route = "Brave", "browser-page"
 
             def read():

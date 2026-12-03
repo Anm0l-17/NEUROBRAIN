@@ -175,13 +175,27 @@ def editor_text(lines):
     return out
 
 
+def window_text(lines):
+    """Everything read from the window in reading order, line numbers cut: for the reader model."""
+    usable = [
+        dict(r, text=r["text"].strip())
+        for r in lines
+        if isinstance(r, dict)
+        and isinstance(r.get("text"), str)
+        and r["text"].strip()
+        and all(isinstance(r.get(k), (int, float)) for k in "xywh")
+    ]
+    rows = _join_pieces(_best_reading(usable))
+    return "\n".join(_GUTTER.sub("", r["text"]) for r in rows)
+
+
 class EditorReader:
     """One read of the VS Code window in front, editor text only."""
 
     def __init__(self, helper=None):
         self.helper = helper or Path(__file__).resolve().parents[2] / ".neurobrain/window-probe"
 
-    def read(self):
+    def read(self, whole=False):
         try:
             done = subprocess.run(
                 [str(self.helper), "--read-front"], capture_output=True, timeout=90, check=False
@@ -201,7 +215,8 @@ class EditorReader:
             raise MemoryError(f"Screen reading stopped ({detail}). Keep the VS Code window in front and run it again")
         try:
             result = json.loads(done.stdout[:1_000_000])
-            title, text = result["title"], editor_text(result["lines"])
+            title = result["title"]
+            text = window_text(result["lines"]) if whole else editor_text(result["lines"])
         except (ValueError, TypeError, KeyError) as exc:
             raise MemoryError("Invalid screen helper response") from exc
         if not isinstance(title, str):

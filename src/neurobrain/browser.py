@@ -145,8 +145,24 @@ def _page_text(found, address):
     return "\n".join(taken), note
 
 
-def read_page(run=subprocess.run):
-    """(address, text) from the front Brave tab: the highlight, or else the article paragraphs."""
+def whole_page(found):
+    """Every line of text the page shows, once each, for the reader model to make sense of."""
+    seen, lines = set(), []
+    for name in ("blocks", "other"):
+        for block in found.get(name, []):
+            if not isinstance(block, dict):
+                continue
+            for line in str(block.get("text", "")).splitlines():
+                line = " ".join(line.split())
+                if line and line not in seen:
+                    seen.add(line)
+                    lines.append(line)
+    return "\n".join(lines)
+
+
+def read_page(run=subprocess.run, write=None):
+    """(address, text) from the front Brave tab: the highlight, or else the article paragraphs.
+    With write and nothing highlighted, write(all the page's text) is returned instead."""
     try:
         done = run(["/usr/bin/osascript", "-"], input=SCRIPT, capture_output=True, text=True, timeout=30)
     except (OSError, subprocess.TimeoutExpired) as exc:
@@ -172,7 +188,11 @@ def read_page(run=subprocess.run):
             raise MemoryError(
                 "Google Docs and Slides draw their text as a picture and cannot be read. Paste it into Notion and run nb"
             )
-    text, note = _page_text(found, address)
+    if write and "selection" not in found and "sheet" not in found:
+        text, note = whole_page(found), "Nothing highlighted: the reader model is reading the whole page."
+        text = write(text) if text.strip() else text
+    else:
+        text, note = _page_text(found, address)
     if not text:
         raise MemoryError("Nothing was read. Highlight the text in Brave and run nbweb again")
     if note:

@@ -311,14 +311,17 @@ class SaveTests(unittest.TestCase):
             with MemoryStore(db, root) as store:
                 return code, store.search(text), json.loads(out.getvalue())
 
-    def test_vscode_capture_is_saved_from_the_editor_only(self):
-        with patch("neurobrain.screen.subprocess.run", return_value=probe()) as run:
-            code, found, printed = self.save("--vscode", "bleaching")
+    def test_vscode_window_is_written_up_by_the_reader_then_saved(self):
+        written = "The function fib iterative prints the first seven Fibonacci numbers.\nIts output is 0 1 1 2 3 5 8."
+        with (
+            patch("neurobrain.screen.subprocess.run", return_value=probe()) as run,
+            patch("neurobrain.understand.write_notes", return_value=written) as write,
+        ):
+            code, found, printed = self.save("--vscode", "Fibonacci")
         self.assertEqual((code, run.call_count), (0, 1))  # one read, no second screen check
+        self.assertEqual(write.call_args.args[0], "code")
         self.assertEqual(found[0]["observation"]["route"], "screen-ocr")
-        saved = [n["text"] for n in printed["extraction"]["notes"]]
-        self.assertEqual(len(saved), 4)
-        self.assertNotIn("terminal", " ".join(saved))
+        self.assertEqual([n["text"] for n in printed["extraction"]["notes"]], written.splitlines())
 
     def test_browser_page_is_saved_with_its_address(self):
         page = ("https://example.test/reefs", "Corals expel algae in warm water. This is bleaching.")
@@ -328,6 +331,39 @@ class SaveTests(unittest.TestCase):
         self.assertEqual(found[0]["observation"]["source"], page[0])
         self.assertEqual(found[0]["observation"]["route"], "browser-page")
         self.assertEqual(len(printed["extraction"]["notes"]), 2)
+
+
+class UnderstandTests(unittest.TestCase):
+    def test_reader_notes_are_plain_unique_sentences(self):
+        from neurobrain.understand import clean, write_notes
+
+        self.assertEqual(clean("Liverpool beat Sunderland 2-1 \U0001F600 at Anfield"), "Liverpool beat Sunderland 2 1 at Anfield.")
+        self.assertEqual(clean("Est\u00eav\u00e3o saves it"), "Estevao saves it.")
+        self.assertEqual(clean("ok"), "")
+        got = write_notes("page", "raw", lambda payload: {"notes": ["Barcola scored in stoppage time.", "barcola scored in stoppage time.", "x", "{}"]})
+        self.assertEqual(got, "Barcola scored in stoppage time.")
+        for bad in ({"notes": []}, {"notes": "no"}, []):
+            with self.assertRaises(MemoryError):
+                write_notes("code", "raw", lambda payload, bad=bad: bad)
+
+    def test_whole_page_and_window_text_keep_everything_once(self):
+        from neurobrain.browser import whole_page
+        from neurobrain.screen import window_text
+
+        found = {"blocks": [{"text": "Liverpool 2-1 Sunderland"}], "other": [{"text": "Liverpool 2-1 Sunderland\nWirtz 9'"}]}
+        self.assertEqual(whole_page(found), "Liverpool 2-1 Sunderland\nWirtz 9'")
+        lines = [{"text": "1 def f(n):", "x": 0.1, "y": 0.1, "w": 0.2, "h": 0.03}, {"text": "2 print(n)", "x": 0.1, "y": 0.14, "w": 0.2, "h": 0.03}]
+        self.assertEqual(window_text(lines), "def f(n):\nprint(n)")
+
+    def test_whole_page_goes_to_the_writer_but_a_highlight_does_not(self):
+        calls = []
+        wrapped = lambda text: calls.append(text) or "Written note."
+        page = lambda payload: (lambda *a, **k: CompletedProcess([], 0, "https://example.test/x\n" + json.dumps(payload), ""))
+        got = read_page(page({"blocks": [{"text": "Menu"}], "other": [{"text": "Wirtz 9'"}]}), write=wrapped)
+        self.assertEqual((got[1], calls), ("Written note.", ["Menu\nWirtz 9'"]))
+        calls.clear()
+        got = read_page(page({"selection": "Exactly this."}), write=wrapped)
+        self.assertEqual((got[1], calls), ("Exactly this.", []))
 
 
 if __name__ == "__main__":
