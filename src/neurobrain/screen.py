@@ -186,6 +186,8 @@ def window_text(lines):
         and all(isinstance(r.get(k), (int, float)) for k in "xywh")
     ]
     rows = _join_pieces(_best_reading(usable))
+    # The status bar at the bottom (cursor position, encoding) says nothing about the file.
+    rows = [r for r in rows if r["y"] < 0.94 and not _STATUS.search(r["text"]) and r["text"] != "Restricted Mode"]
     return "\n".join(_GUTTER.sub("", r["text"]) for r in rows)
 
 

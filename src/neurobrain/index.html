@@ -284,7 +284,7 @@ const saveFront=(kind,wait,from)=>job(wait,async()=>{
 });
 byId('save-notion').onclick=saveFromNotion;byId('empty-save').onclick=saveFromNotion;
 byId('save-vscode').onclick=()=>{closeSide();saveFront('vscode','Click your VS Code window now, and stay on it until you hear a sound','your VS Code window');};
-byId('save-browser').onclick=()=>{closeSide();saveFront('browser','Reading the page in Brave. If you highlighted text, I save only that','the Brave page');};
+byId('save-browser').onclick=()=>{closeSide();saveFront('browser','Click the page you want in Brave and stay on it. I read it in a few seconds. If you highlighted text, I save only that','the Brave page');};
 
 // Settings, practice and the side bar
 byId('open-settings').onclick=()=>{closeSide();byId('settings').showModal();};

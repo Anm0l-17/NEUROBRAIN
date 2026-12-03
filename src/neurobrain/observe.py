@@ -212,14 +212,14 @@ def main(argv=None):
 
                 ref, captured = EditorReader().read(whole=True)
                 app, route = "VS Code", "screen-ocr"
-                captured = write_notes("code", captured)
+                captured = write_notes("code", captured, ref)
             else:
                 from .browser import read_page
 
                 from .understand import write_notes
 
                 # A highlight is the user's own words and is saved as it is; a whole page is written up.
-                ref, captured = read_page(write=lambda raw: write_notes("page", raw))
+                ref, captured = read_page(write=lambda raw, address: write_notes("page", raw, address))
                 app, route = "Brave", "browser-page"
 
             def read():

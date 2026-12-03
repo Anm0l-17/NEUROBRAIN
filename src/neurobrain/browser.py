@@ -6,6 +6,7 @@ import json
 import re
 import subprocess
 import sys
+import time
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -160,9 +161,8 @@ def whole_page(found):
     return "\n".join(lines)
 
 
-def read_page(run=subprocess.run, write=None):
-    """(address, text) from the front Brave tab: the highlight, or else the article paragraphs.
-    With write and nothing highlighted, write(all the page's text) is returned instead."""
+def _front_tab(run):
+    """(address, page answer) from the front Brave tab, once."""
     try:
         done = run(["/usr/bin/osascript", "-"], input=SCRIPT, capture_output=True, text=True, timeout=30)
     except (OSError, subprocess.TimeoutExpired) as exc:
@@ -173,7 +173,25 @@ def read_page(run=subprocess.run, write=None):
                 raise MemoryError(message)
         raise MemoryError("Could not read the Brave page")
     address, _, answer = done.stdout.partition("\n")
-    address = address.strip()
+    return address.strip(), answer
+
+
+def _own_page(address):
+    parts = urlsplit(address)
+    return parts.hostname in ("127.0.0.1", "localhost") and parts.port in (8765, 8766)
+
+
+def read_page(run=subprocess.run, write=None, sleep=time.sleep):
+    """(address, text) from the front Brave tab: the highlight, or else the article paragraphs.
+    With write and nothing highlighted, write(all the page's text, address) is returned instead.
+    NeuroBrain's own page is never read: the user is asked to switch, for up to 20 seconds."""
+    for _ in range(10):
+        address, answer = _front_tab(run)
+        if not _own_page(address):
+            break
+        sleep(2)
+    else:
+        raise MemoryError("The front Brave tab is NeuroBrain itself. Press the button, then click the page you want to save")
     if not address.lower().startswith(("http://", "https://")):
         raise MemoryError("Only web pages (http or https) can be saved")
     try:
@@ -190,7 +208,7 @@ def read_page(run=subprocess.run, write=None):
             )
     if write and "selection" not in found and "sheet" not in found:
         text, note = whole_page(found), "Nothing highlighted: the reader model is reading the whole page."
-        text = write(text) if text.strip() else text
+        text = write(text, address) if text.strip() else text
     else:
         text, note = _page_text(found, address)
     if not text:

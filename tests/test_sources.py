@@ -340,11 +340,11 @@ class UnderstandTests(unittest.TestCase):
         self.assertEqual(clean("Liverpool beat Sunderland 2-1 \U0001F600 at Anfield"), "Liverpool beat Sunderland 2 1 at Anfield.")
         self.assertEqual(clean("Est\u00eav\u00e3o saves it"), "Estevao saves it.")
         self.assertEqual(clean("ok"), "")
-        got = write_notes("page", "raw", lambda payload: {"notes": ["Barcola scored in stoppage time.", "barcola scored in stoppage time.", "x", "{}"]})
+        got = write_notes("page", "raw", request=lambda payload: {"notes": ["Barcola scored in stoppage time.", "barcola scored in stoppage time.", "x", "{}"]})
         self.assertEqual(got, "Barcola scored in stoppage time.")
         for bad in ({"notes": []}, {"notes": "no"}, []):
             with self.assertRaises(MemoryError):
-                write_notes("code", "raw", lambda payload, bad=bad: bad)
+                write_notes("code", "raw", request=lambda payload, bad=bad: bad)
 
     def test_whole_page_and_window_text_keep_everything_once(self):
         from neurobrain.browser import whole_page
@@ -357,13 +357,22 @@ class UnderstandTests(unittest.TestCase):
 
     def test_whole_page_goes_to_the_writer_but_a_highlight_does_not(self):
         calls = []
-        wrapped = lambda text: calls.append(text) or "Written note."
+        wrapped = lambda text, address: calls.append(text) or "Written note."
         page = lambda payload: (lambda *a, **k: CompletedProcess([], 0, "https://example.test/x\n" + json.dumps(payload), ""))
         got = read_page(page({"blocks": [{"text": "Menu"}], "other": [{"text": "Wirtz 9'"}]}), write=wrapped)
         self.assertEqual((got[1], calls), ("Written note.", ["Menu\nWirtz 9'"]))
         calls.clear()
         got = read_page(page({"selection": "Exactly this."}), write=wrapped)
         self.assertEqual((got[1], calls), ("Exactly this.", []))
+
+    def test_neurobrains_own_tab_is_never_read_and_the_user_gets_time_to_switch(self):
+        own = CompletedProcess([], 0, "http://127.0.0.1:8765/\n{}", "")
+        real = CompletedProcess([], 0, 'https://example.test/x\n{"selection": "Exactly this."}', "")
+        answers, waited = iter([own, own, real]), []
+        self.assertEqual(read_page(lambda *a, **k: next(answers), sleep=waited.append)[1], "Exactly this.")
+        self.assertEqual(len(waited), 2)
+        with self.assertRaisesRegex(MemoryError, "NeuroBrain itself"):
+            read_page(lambda *a, **k: own, sleep=lambda n: None)
 
 
 if __name__ == "__main__":
