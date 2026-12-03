@@ -1,7 +1,7 @@
 """The NeuroBrain app: one process behind the Dock app and its control page.
 
-It opens Ollama and Open WebUI, serves the chat connection for Open WebUI (port 8766,
-selector v2) and the control page (port 8765). Notion and screen saves run the same
+It opens Ollama and Open WebUI, serves the chat connection for Open WebUI (port 8766)
+and the page (port 8765), where you also chat: /api/ask answers from the same memory. Notion and screen saves run the same
 `neurobrain.observe` command as the Terminal, so every check stays the same.
 The Notion token lives in a private file and is never sent back to the page.
 """
@@ -20,24 +20,28 @@ from urllib.request import urlopen
 
 from . import chat_api
 from .core import MemoryError, MemoryStore
+from .extract import answer, explain
 from .observe import page_id
 
 ROOT = Path(__file__).resolve().parents[2]
-MODELS = ("qwen3.5:4b", "neurobrain-selector-v2")
+READER, SELECTOR = "qwen3.5:4b", "neurobrain-selector-v5"
 CHAT_PORT, PAGE_PORT, WEBUI_PORT, OLLAMA_PORT = 8766, 8765, 8080, 11434
 
 # Technical messages from observe, in plain words.
 PLAIN = [
-    ("exact content was forgotten", "You forgot this exact text earlier. Change a word, then save again."),
+    ("exact content was forgotten", "You forgot this exact text earlier, so I can't save it again as it is. Change a word, then save again."),
     ("HTTP 401", "Notion did not accept the token. Connect Notion again with the right token."),
-    ("HTTP 404", "Notion cannot find that page. Check the link, and in Notion add your connection to the page (••• then Connections)."),
-    ("flat demo page", "The page has something NeuroBrain cannot read (indent, toggle, table, divider, callout or @ mention). Use plain lines only."),
-    ("Local extraction failed", "The local model did not answer. Press the button again."),
-    ("Cloud service unreachable", "Cannot reach Notion. Check the internet connection."),
-    ("Screen helper unavailable", "The screen reader is not built. Ask the developer to run the build step."),
-    ("Screen observation stopped", "Could not read the window. Check the VS Code window name is exact, VS Code was in front, and NeuroBrain is allowed under Screen Recording."),
+    ("HTTP 404", "Notion can't find that page. Check the link, and in Notion add your connection to the page (••• then Connections)."),
+    ("flat demo page", "Something on the page can't be read yet, such as an indent, a table or an @ mention. Use plain lines only, then save again."),
+    ("Local extraction failed", "The model on this Mac didn't answer. Make sure Ollama is open and its models are installed (Settings shows which), then try again."),
+    ("Cloud service unreachable", "I can't reach Notion. Check the internet connection and try again."),
+    ("Screen helper unavailable", "The screen reader isn't built yet. Ask the developer to run the build step."),
+    ("Screen observation stopped", "I couldn't read that window. Check that the window name is exact, that VS Code was in front, and that NeuroBrain is allowed under Screen Recording."),
     ("Approved window changed", "The VS Code window changed. Press Save from screen again."),
-    ("do-not-store", "This text is marked do-not-store, so nothing was saved."),
+    ("do-not-store", "That text is marked do-not-store, so I saved nothing."),
+    ("unsupported citation", "I couldn't put a trustworthy answer together this time. Please ask again."),
+    ("explanation was malformed", "I couldn't put a trustworthy answer together this time. Please ask again."),
+    ("Evidence changed", "Your notes changed while I was reading them. Please ask again."),
 ]
 
 
@@ -45,7 +49,7 @@ def plain(message):
     for needle, text in PLAIN:
         if needle in message:
             return text
-    return message or "Something went wrong. Press the button again."
+    return message or "Something went wrong. Please try again."
 
 
 def port_open(port):
@@ -61,14 +65,26 @@ def private_write(path, text):
         handle.write(text)
 
 
+def source_line(row):
+    """A quoted note with where it came from, in words."""
+    seen = row.get("observation") or {}
+    route, name = seen.get("route"), seen.get("source") or row.get("source") or row.get("path", "")
+    where = {"page-api": "Notion page", "browser-page": "Web page"}.get(route) or (
+        f"Screen: {name}" if route == "screen-ocr" else Path(name).name
+    )
+    first, last = row["line_start"], row["line_end"]
+    return {"text": row["text"], "from": where, "lines": f"line {first}" if first == last else f"lines {first}-{last}"}
+
+
 class Control:
-    def __init__(self, db, notes_root, home=Path.home()):
+    def __init__(self, db, notes_root, home=Path.home(), answerers=None):
         self.live_db = Path(db)
         self.practice_db = self.live_db.with_name("practice-copy.sqlite3")
         self.notes_root = Path(notes_root)
         self.token_file = home / ".neurobrain_notion_token"
         self.key_file = home / ".neurobrain_chat_key"
         self.settings_file = home / ".neurobrain_app.json"
+        self.answerers = answerers or {"quotes": answer, "written": explain}
         self.chat = None
         self.chat_error = ""
         self.lock = threading.Lock()
@@ -103,7 +119,6 @@ class Control:
             if port_open(CHAT_PORT):
                 self.chat_error = "Port 8766 is busy: another NeuroBrain chat is already running (perhaps in Terminal). Close it, then press Restart chat."
                 return
-            os.environ["NEUROBRAIN_SELECTOR_MODEL"] = "neurobrain-selector-v2"
             try:
                 server = chat_api.create_server(self.db, self.notes_root, key, CHAT_PORT)
             except (MemoryError, OSError, sqlite3.Error) as exc:
@@ -125,13 +140,17 @@ class Control:
         except (OSError, ValueError, KeyError, TypeError):
             return None
         names |= {n.removesuffix(":latest") for n in names}
-        return {m: m in names for m in MODELS}
+        return {m: m in names for m in self.models()}
+
+    @staticmethod
+    def models():
+        return READER, os.environ.get("NEUROBRAIN_SELECTOR_MODEL") or SELECTOR
 
     def status(self):
         models = self._models()
         return {
             "ollama": models is not None,
-            "models": models or {m: False for m in MODELS},
+            "models": models or {m: False for m in self.models()},
             "chat": self.chat is not None,
             "chat_error": self.chat_error,
             "openwebui": port_open(WEBUI_PORT),
@@ -139,6 +158,34 @@ class Control:
             "page": self.settings.get("page", ""),
             "window": self.settings.get("window", ""),
             "practice": self.practice,
+        }
+
+    def ask(self, question, mode="quotes"):
+        """One chat turn from the page, answered from the same memory as Open WebUI."""
+        question = question.strip()
+        if not question or len(question) > 2000:
+            raise MemoryError("Type a question of up to 2,000 characters.")
+        if mode not in self.answerers:
+            raise MemoryError("Choose Exact quotes or Short answer.")
+        if chat_api.unresolved_reference(question):
+            return {
+                "status": "unclear",
+                "text": "Could you say what you mean by name? I read each question on its own, so words like \"it\" or \"that\" don't tell me what to look for.",
+                "sources": [],
+            }
+        try:
+            with MemoryStore(self.db, self.notes_root) as store:
+                result = self.answerers[mode](store, question)
+        except MemoryError as exc:
+            raise MemoryError(plain(str(exc))) from None
+        written = result.get("status") == "explained"
+        rows = [r for r in result["answers"] if not written or r["citation"] in result["cited"]]
+        if not rows:
+            return {"status": "none", "sources": []}
+        return {
+            "status": "written" if written else "quotes",
+            "text": result.get("text", ""),
+            "sources": [source_line(r) for r in rows],
         }
 
     def connect(self, token, link):
@@ -262,6 +309,10 @@ def main(argv=None):
     parser.add_argument("--notes-root", type=Path, required=True)
     args = parser.parse_args(argv)
     threading.Thread(target=exit_with, args=(os.getppid(),), daemon=True).start()
+    # The same switches the demo's nb and nbchat use; an explicit value in the environment wins.
+    for name, value in (("NEUROBRAIN_SELECTOR_MODEL", SELECTOR), ("NEUROBRAIN_KEEP_ALL", "1"),
+                        ("NEUROBRAIN_BROAD_RETRY", "1"), ("NEUROBRAIN_EXPLAIN", "1")):
+        os.environ.setdefault(name, value)
     open_app("Ollama", OLLAMA_PORT)
     open_app("Open WebUI", WEBUI_PORT)
     control = Control(args.db, args.notes_root)

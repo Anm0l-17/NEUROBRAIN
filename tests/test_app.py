@@ -189,5 +189,95 @@ class ControlTests(unittest.TestCase):
         self.assertEqual(self.control.saved_notes(PAGE), 1)
 
 
+def row(citation, text, first=1, last=1, route="page-api", source=PAGE):
+    return dict(
+        citation=citation, text=text, line_start=first, line_end=last, source=source,
+        observation={"route": route, "source": source},
+    )
+
+
+class AskTests(unittest.TestCase):
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        base = Path(self.directory.name).resolve()
+        (base / "home").mkdir()
+        (base / "notes").mkdir()
+        self.calls = []
+        a, b = row("n:1", "The teal kite workshop is on 4 December 2026."), row("n:2", "It is in Room 214.", 2, 3)
+
+        def quotes(store, question):
+            self.calls.append(("quotes", question))
+            return {"status": "supported_excerpts", "answers": [a]}
+
+        def written(store, question):
+            self.calls.append(("written", question))
+            return {"status": "explained", "text": "It is on 4 December.", "answers": [a, b], "cited": ["n:1"]}
+
+        self.control = Control(base / "m.sqlite3", base / "notes", home=base / "home",
+                               answerers={"quotes": quotes, "written": written})
+
+    def tearDown(self):
+        self.directory.cleanup()
+
+    def test_quotes_and_written_answers_carry_their_sources(self):
+        quoted = self.control.ask("When is the teal kite workshop?", "quotes")
+        self.assertEqual(quoted["status"], "quotes")
+        self.assertEqual(quoted["sources"], [{"text": "The teal kite workshop is on 4 December 2026.", "from": "Notion page", "lines": "line 1"}])
+        written = self.control.ask("Tell me about the teal kite workshop.", "written")
+        self.assertEqual((written["status"], written["text"]), ("written", "It is on 4 December."))
+        # Only the notes the writer named are shown, so the list matches what it relied on.
+        self.assertEqual([s["text"] for s in written["sources"]], ["The teal kite workshop is on 4 December 2026."])
+
+    def test_no_evidence_and_unclear_questions_never_reach_the_model(self):
+        self.control.answerers["quotes"] = lambda store, question: {"status": "no_evidence", "answers": []}
+        self.assertEqual(self.control.ask("Who runs the choir?", "quotes"), {"status": "none", "sources": []})
+        self.calls.clear()
+        reply = self.control.ask("When is it?", "written")
+        self.assertEqual((reply["status"], self.calls), ("unclear", []))
+        self.assertIn("by name", reply["text"])
+
+    def test_bad_requests_and_model_trouble_are_plain(self):
+        for question, mode, expected in (("  ", "quotes", "Type a question"), ("x" * 2001, "quotes", "Type a question"), ("Hi there?", "guess", "Choose")):
+            with self.assertRaisesRegex(MemoryError, expected):
+                self.control.ask(question, mode)
+
+        def down(store, question):
+            raise MemoryError("Local extraction failed or returned incomplete output")
+
+        self.control.answerers["quotes"] = down
+        with self.assertRaisesRegex(MemoryError, "Ollama is open"):
+            self.control.ask("When is the workshop?", "quotes")
+
+    def test_route_needs_the_page_token_and_text_fields(self):
+        server = create_server(self.control.db, self.control.notes_root, 0, control=self.control)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+
+        def post(payload, token=None):
+            connection = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=5)
+            headers = {"Content-Type": "application/json", **({"X-NeuroBrain-Token": token} if token else {})}
+            connection.request("POST", "/api/ask", json.dumps(payload), headers)
+            response = connection.getresponse()
+            result = response.status, json.loads(response.read())
+            connection.close()
+            return result
+
+        try:
+            connection = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=5)
+            connection.request("GET", "/")
+            page = connection.getresponse().read().decode()
+            connection.close()
+            app_token = re.search(r"const token='([^']+)'", page).group(1)
+            self.assertEqual(post({"question": "When is the workshop?"})[0], 403)
+            self.assertEqual(post({"question": 5}, app_token)[0], 400)
+            code, body = post({"question": "When is the workshop?", "mode": "written"}, app_token)
+            self.assertEqual((code, body["status"]), (200, "written"))
+            self.assertEqual(self.calls, [("written", "When is the workshop?")])
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join(timeout=5)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1,55 +1,57 @@
 # NeuroBrain: how to use it (no Terminal)
 
-NeuroBrain remembers what you write in a Notion page or in a VS Code window, and answers questions about it in the chat. Everything stays on this Mac.
+NeuroBrain keeps the sentences you save from a Notion page and answers questions about them, right in its own window. Everything stays on this Mac.
 
-**Before you start:** close any NeuroBrain you started in Terminal before (press Ctrl+C in that Terminal tab), or the app cannot start its chat.
+**Before you start:** close any NeuroBrain you started in Terminal (Ctrl+C in that tab). The app and the Terminal chat cannot both use the Open WebUI connection (port 8766); your questions in the app still work either way.
 
-## Step 1 · Open NeuroBrain
+## Open it
 
-Click **NeuroBrain** in the Dock. It opens Ollama and the chat window for you, then opens the NeuroBrain page in your browser.
+Click **NeuroBrain** in the Dock. It opens Ollama and the NeuroBrain page in your browser. The line at the bottom of the left side bar says **Ready** when the models are in place. If it names a problem (for example Ollama is not open), open **Settings** and press **Check again**.
 
-The **Ready to go** box should show five green ticks. If one is red, the box says what to do (for example "Open the Ollama app, then press Check again").
+On a phone-sized window the side bar hides behind the **☰** button.
 
-The first time only, macOS asks whether NeuroBrain may record the screen. Click **Open System Settings**, switch **NeuroBrain** on, then quit NeuroBrain (Cmd+Q) and open it again.
+## Ask a question
 
-## Step 2 · Save a Notion page
+Type in the box at the bottom and press Return. Pick how to answer:
 
-The first time only: open **Connect Notion**, paste your Notion token (it stays hidden and is never shown again) and the page link (in Notion: **•••** then **Copy link**), then click **Connect**.
+- **Exact quotes** shows the sentences you saved, word for word, with where each one came from.
+- **Short answer** has the model on this Mac write a few sentences. It is clearly marked as model-written, and the notes it used are listed under it. Check it against those notes.
 
-Click **Save page**. After 10 to 30 seconds the page lists the sentences NeuroBrain kept. **Edited the page? Click Save page again.** If the page was saved before, NeuroBrain asks first, because the new save replaces the old notes.
+Ask a full question that names the subject ("When is the teal kite workshop?"). Each question is read on its own, so "it" or "that" does not work. If nothing was saved about it, NeuroBrain says so.
 
-Use a plain page: no indents, toggles, tables, dividers or @ mentions. Name the subject in each sentence (not "it" or "they").
+## Save from Notion
 
-## Step 3 · Save from the screen
+The first time, click **Save from Notion**, paste your Notion token (it stays hidden and is never shown again) and the page link (in Notion: **•••** then **Copy link**), then press **Connect and save**. After that, **Save from Notion** saves straight away. It takes 10 to 30 seconds, then lists what it kept. **Edited the page? Save it again.** If the page was saved before, NeuroBrain asks first, because the new save replaces the old notes.
 
-Open your note in its own VS Code window, with the side bar hidden (Cmd+B). Type the window's name (for example `teal-kite.md`) in the box once; NeuroBrain remembers it.
+Every sentence of the page is kept. Dividers, images and bookmarks are skipped; indents, tables and @ mentions are not readable, so use plain lines.
 
-Click **Save from screen**, then click your VS Code window within 5 seconds. **Stay on VS Code until you hear a sound.** Then come back to the page: it lists what it saved.
+## Save from screen
 
-## Step 4 · Ask questions
+Open your note in its own VS Code window with the side bar hidden (Cmd+B). Click **Save from screen**, type the window's name (for example `teal-kite.md`), press **Start**, then click your VS Code window within 5 seconds and stay on it until you hear a sound. The first time, macOS asks whether NeuroBrain may record the screen: allow it under System Settings, then quit and reopen NeuroBrain.
 
-Click **Open chat**. Start a new chat and pick **neurobrain-memory**. Ask a full question, such as "When is the teal kite workshop?". Every answer is an exact quote with its source. If nothing was saved about it, NeuroBrain says so.
+## Forget
 
-## Step 5 · See what is saved, and forget
+Under **Saved notes**, press **Forget** next to a source. NeuroBrain lists exactly which sentences will be deleted and asks **Yes, forget** or **No, keep it**. It then clears the chat, so the deleted sentences are not left on screen. Your Notion page and files are not changed. The same exact text cannot be saved again until you change a word.
 
-The box **What NeuroBrain remembers** lists everything saved. Click **Forget…** next to an item: NeuroBrain shows exactly which sentences will be deleted and asks **Yes, forget** or **No, keep it**. Your Notion page and files are not changed.
+## Practice
 
-After forgetting, the same exact text cannot be saved again. Change one word to save it again.
+**Settings** has **Turn practice on**: rehearse on a copy of your memory. A **Practice mode** bar shows while it is on, and nothing you save or forget touches the real memory. Turn it off before the real presentation; the copy is then deleted.
 
-## Practising first
+## Open WebUI
 
-Click **Turn practice on** to rehearse on a copy of your memory. A yellow **PRACTICE MODE** bar shows while it is on. Anything saved or forgotten in practice does not touch the real memory. Click **Turn practice off** before the real presentation; the copy is then deleted.
+The same notes are also available in Open WebUI (**Settings** has a link): start a new chat and pick **neurobrain-memory** (exact quotes) or **neurobrain-explain** (short answer).
 
 ## If something goes wrong
 
 | What you see | What to do |
 |---|---|
-| "Port 8766 is busy" | A Terminal NeuroBrain is still running. Close it, then click **Restart chat**. |
-| "Notion did not accept the token" | Connect Notion again with the right token. |
-| "Notion cannot find that page" | Check the link, and in Notion add your connection to the page (••• then Connections). |
-| "Could not read the window" | Check the window name is exact, VS Code was in front, and NeuroBrain is allowed under Screen Recording. |
+| "Ollama isn't open" at the bottom of the side bar | Open the Ollama app, then **Settings**, **Check again**. |
+| "The model on this Mac didn't answer" | Make sure Ollama is open, then ask again. |
+| "Notion did not accept the token" | Connect Notion again with the right token (**Settings**, **Change token or page**). |
+| "Notion can't find that page" | Check the link, and in Notion add your connection to the page (••• then Connections). |
 | "You forgot this exact text earlier" | Change a word on the page, then save again. |
-| "NeuroBrain stopped" message | Quit and open NeuroBrain again. The details are in `.neurobrain/app.log`. |
+| "I couldn't read that window" | Check the window name is exact, VS Code was in front, and NeuroBrain is allowed under Screen Recording. |
+| "NeuroBrain stopped" message | Quit and open NeuroBrain again. Details are in `.neurobrain/app.log`. |
 
 To stop NeuroBrain, press Cmd+Q (or right-click its Dock icon, then Quit). Clicking the Dock icon again brings the page back.
 
@@ -61,4 +63,4 @@ Build the app from a checkout that will stay, then drag `.neurobrain/NeuroBrain.
 scripts/build_app.sh
 ```
 
-It uses the memory and Python of the main checkout (`NEUROBRAIN_DATA_ROOT` changes that), the chat key in `~/.neurobrain_chat_key`, and selector v2. The Notion token is kept in `~/.neurobrain_notion_token` (readable only by you). Rebuilding the app makes macOS ask for Screen Recording again.
+It uses the memory and Python of the main checkout (`NEUROBRAIN_DATA_ROOT` changes that) and the chat key in `~/.neurobrain_chat_key`. It answers with selector v5 and the same switches as the demo's `nb` and `nbchat`: whole-page saving, the broad-question retry and the short-answer mode (set `NEUROBRAIN_SELECTOR_MODEL` and friends to change them). The Notion token is kept in `~/.neurobrain_notion_token` (readable only by you). The page is served from the checkout, so a new page needs only a restart of the app; only Swift changes need a rebuild, and a rebuild makes macOS ask for Screen Recording again.

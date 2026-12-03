@@ -1,139 +1,320 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <title>NeuroBrain</title>
   <style nonce="__TOKEN__">
-    :root{font:17px/1.6 system-ui,sans-serif;color:#243d37;background:#f2f4ee}
-    *{box-sizing:border-box} body{margin:0}main{max-width:980px;margin:auto;padding:36px 24px}
-    header{margin-bottom:26px}h1{font-size:44px;letter-spacing:-1.5px;margin:0}h2{font-size:22px;margin:0 0 6px}
-    .eyebrow{font-size:12px;text-transform:uppercase;letter-spacing:2px;color:#587565}
-    .grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}.card{background:#fff;padding:24px;border:1px solid #d7dfd6;border-radius:16px;margin-bottom:20px}
-    .wide{grid-column:1/-1}
-    label{display:block;margin:12px 0 6px;font-weight:600}input{width:100%;padding:12px;border:1px solid #9bb1a3;border-radius:8px;font:inherit}
-    button,.button{display:inline-block;padding:11px 18px;border:0;background:#245f49;color:#fff;border-radius:9px;cursor:pointer;font:inherit;margin:12px 8px 0 0;text-decoration:none}
-    .big{font-size:19px;padding:14px 26px}
-    button:focus-visible,input:focus-visible,.button:focus-visible{outline:3px solid #c49336;outline-offset:3px}button:disabled{opacity:.5;cursor:wait}
-    .secondary{background:#e8eee8;color:#243d37}.danger{background:#984938}.muted{color:#586c61;font-size:15px}
-    ul.checks{list-style:none;padding:0;margin:8px 0}ul.checks li{padding:3px 0}
-    .ok::before{content:"✓ ";color:#2d7a4f;font-weight:700}.bad::before{content:"✗ ";color:#a33b2b;font-weight:700}
-    .notes li{margin:4px 0}
-    #status{min-height:30px;font-weight:600}#status.error{color:#a33b2b}
-    #practice-banner{display:none;background:#c49336;color:#fff;text-align:center;font-weight:700;padding:10px;border-radius:10px;margin-bottom:18px;letter-spacing:1px}
-    article{border-top:1px solid #d7dfd6;padding:12px 0;display:flex;justify-content:space-between;align-items:center;gap:12px}article button{margin:0}
-    dialog{max-width:620px;width:92%;border:1px solid #bdcbbc;border-radius:16px;padding:26px}dialog::backdrop{background:#17291b88}
-    @media(max-width:760px){.grid{grid-template-columns:1fr}main{padding:24px 16px}h1{font-size:36px}}
+    :root{--bg:#f9f8f4;--side:#f1efe8;--panel:#fff;--ink:#282723;--soft:#67645b;--line:#e3e0d6;--bubble:#eeebe1;--accent:#2f6b57;--on-accent:#fff;--danger:#a4442f;
+      --serif:ui-serif,"New York","Iowan Old Style",Georgia,serif;font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);background:var(--bg);color-scheme:light dark}
+    @media(prefers-color-scheme:dark){:root{--bg:#22221f;--side:#1c1c19;--panel:#2d2d29;--ink:#ecebe4;--soft:#aaa79d;--line:#3d3c36;--bubble:#33322d;--accent:#7fbfa6;--on-accent:#11231c;--danger:#e0896f}}
+    *{box-sizing:border-box}body{margin:0;display:flex;height:100vh;height:100dvh;overflow:hidden}
+    button,input,textarea{font:inherit;color:inherit}button{background:none;border:0;cursor:pointer;padding:0}
+    button:disabled{opacity:.5;cursor:default}
+    :focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
+    [hidden]{display:none!important}
+
+    aside{width:272px;flex:none;background:var(--side);border-right:1px solid var(--line);display:flex;flex-direction:column;padding:16px 12px;overflow:auto}
+    .name{font:600 21px var(--serif);padding:0 8px 14px}
+    .item{display:block;width:100%;text-align:left;padding:9px 8px;border-radius:8px}
+    .item:hover:not(:disabled){background:var(--bubble)}
+    h2{font-size:12px;font-weight:600;color:var(--soft);margin:22px 8px 6px}
+    .src{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:7px 8px;border-radius:8px}
+    .src small{display:block;color:var(--soft)}.src button{color:var(--soft);font-size:13px;text-decoration:underline;padding:6px}
+    .none{color:var(--soft);padding:0 8px;margin:0}
+    .foot{margin-top:auto;padding-top:10px;border-top:1px solid var(--line)}
+    .foot small{display:block;color:var(--soft);padding:2px 8px 0}.foot .problem{color:var(--danger)}
+
+    main{flex:1;display:flex;flex-direction:column;min-width:0}
+    .top{display:none;align-items:center;justify-content:space-between;padding:8px 10px;border-bottom:1px solid var(--line)}
+    .top .name{padding:0}.top button{font-size:22px;width:44px;height:44px;border-radius:10px}
+    #practice-banner{background:var(--bubble);color:var(--ink);text-align:center;padding:8px 14px;font-size:14px;border-bottom:1px solid var(--line)}
+    #scroll{flex:1;overflow:auto;padding:32px 20px 12px}
+    .col{max-width:720px;margin:0 auto}
+    #empty{text-align:center;padding:12vh 0 0}
+    #empty h1{font:500 32px/1.25 var(--serif);margin:0 0 10px}#empty p{color:var(--soft);margin:0 auto 18px;max-width:30em}
+    .you{margin:0 0 22px auto;width:fit-content;max-width:85%;background:var(--bubble);padding:10px 16px;border-radius:18px;white-space:pre-wrap;overflow-wrap:anywhere}
+    .reply{margin:0 0 34px;font:17px/1.65 var(--serif);overflow-wrap:anywhere}.reply p{margin:0 0 10px}
+    .reply .oops{color:var(--danger)}
+    blockquote{white-space:pre-line;margin:0 0 4px;padding:2px 0 2px 14px;border-left:3px solid var(--accent)}
+    .meta{font:13px/1.5 system-ui,sans-serif;color:var(--soft);margin:0 0 12px 17px}
+    .mark{display:inline-block;font:13px/1.4 system-ui,sans-serif;border:1px dashed var(--soft);border-radius:8px;padding:4px 10px;color:var(--soft);margin:0 0 12px}
+    details{font:14px/1.5 system-ui,sans-serif;border:1px solid var(--line);border-radius:12px;padding:10px 14px;background:var(--panel)}
+    summary{cursor:pointer;color:var(--soft)}details blockquote{font:16px/1.55 var(--serif);margin-top:12px}details .meta:last-child{margin-bottom:0}
+    .thinking{color:var(--soft)}.thinking::after{content:"…";animation:blink 1.2s infinite}
+    @keyframes blink{50%{opacity:.2}}@media(prefers-reduced-motion:reduce){.thinking::after{animation:none}}
+
+    .dock{padding:6px 20px calc(12px + env(safe-area-inset-bottom))}
+    .composer{max-width:720px;margin:0 auto;background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:12px 14px;box-shadow:0 4px 20px #0000000d}
+    .composer:focus-within{border-color:var(--accent)}textarea:focus-visible{outline:0}
+    textarea{display:block;width:100%;border:0;outline:0;background:none;font-size:16px;resize:none;height:28px;max-height:200px;line-height:1.5}
+    .row{display:flex;justify-content:space-between;align-items:center;margin-top:8px}
+    .modes{display:flex;background:var(--side);border-radius:10px;padding:3px;font-size:13px}
+    .modes button{padding:6px 12px;border-radius:8px;color:var(--soft)}.modes [aria-pressed=true]{background:var(--panel);color:var(--ink);box-shadow:0 1px 3px #0002}
+    .send{width:36px;height:36px;border-radius:10px;background:var(--accent);color:var(--on-accent);font-size:18px}
+    .fine{text-align:center;color:var(--soft);font-size:12px;margin:8px 0 0}
+    .primary{background:var(--accent);color:var(--on-accent);padding:10px 18px;border-radius:10px}
+    .plain{background:var(--bubble);padding:10px 18px;border-radius:10px}.danger{background:var(--danger);color:#fff;padding:10px 18px;border-radius:10px}
+
+    dialog{width:min(560px,92vw);background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:18px;padding:24px;max-height:90vh;overflow:auto}
+    dialog::backdrop{background:#0008}dialog h3{font:600 20px var(--serif);margin:0 0 8px}dialog p{margin:0 0 12px}
+    dialog ul{margin:0 0 14px;padding-left:20px}dialog li{margin:4px 0}dialog ul.checks{list-style:none;padding:0}
+    label{display:block;margin:12px 0 6px;font-weight:600}
+    input{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);font-size:16px}
+    .actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}.soft{color:var(--soft);font-size:14px}
+    .bad{color:var(--danger)}.sep{border-top:1px solid var(--line);margin:18px 0 6px;padding-top:12px}
+    a{color:var(--accent)}
+    #scrim{display:none}
+
+    @media(max-width:760px){
+      aside{position:fixed;z-index:3;inset:0 auto 0 0;width:min(84vw,300px);transform:translateX(-102%);visibility:hidden;transition:transform .2s,visibility .2s}
+      aside.open{transform:none;visibility:visible}
+      #scrim.on{display:block;position:fixed;inset:0;z-index:2;background:#0006}
+      .top{display:flex}#scroll{padding:20px 16px 4px}.dock{padding-left:10px;padding-right:10px}
+      #empty{padding-top:8vh}.item,.src button{min-height:44px}.modes button{min-height:34px}
+    }
+    @media(prefers-reduced-motion:reduce){aside{transition:none}}
   </style>
 </head>
-<body><main>
-  <div id="practice-banner">PRACTICE MODE · using a copy of your memory · the real memory is not changed</div>
-  <header><div class="eyebrow">Your private memory assistant</div><h1>NeuroBrain</h1>
-    <p>Save what you write in Notion or on screen. Ask about it later in the chat. Forget anything with one click.</p></header>
-  <p id="status" role="status" aria-live="polite"></p>
-  <div class="grid">
-    <section class="card"><h2>1 · Ready to go</h2>
-      <ul class="checks" id="checks"></ul><p id="chat-error" class="muted"></p>
-      <a class="button big" href="http://127.0.0.1:8080" target="_blank" rel="noreferrer">Open chat</a>
-      <button id="restart-chat" class="secondary">Restart chat</button><button id="refresh" class="secondary">Check again</button>
-      <p class="muted">In the chat, start a new chat and pick <strong>neurobrain-memory</strong>.</p></section>
-
-    <section class="card"><h2>2 · Notion page</h2>
-      <p id="notion-state" class="muted"></p>
-      <button id="save-page" class="big">Save page</button>
-      <p class="muted">Press Save page again after every change to the page.</p>
-      <ul class="notes" id="page-notes"></ul>
-      <details id="notion-setup"><summary>Connect Notion</summary><form id="notion-form">
-        <label for="token">Notion token</label><input id="token" type="password" autocomplete="off" maxlength="500" placeholder="Paste it here (it stays hidden)">
-        <label for="link">Notion page link</label><input id="link" autocomplete="off" maxlength="2000" placeholder="In Notion: ••• then Copy link">
-        <button>Connect</button></form>
-        <p class="muted">Use a plain page: no indents, toggles, tables, dividers or @ mentions. Leave the token empty to change only the page.</p></details></section>
-
-    <section class="card"><h2>3 · Save from the screen</h2>
-      <label for="window">VS Code window name</label><input id="window" maxlength="500" placeholder="teal-kite.md">
-      <button id="save-screen" class="big">Save from screen</button>
-      <p class="muted">After pressing, click your VS Code window within 5 seconds and stay there until you hear a sound.</p>
-      <ul class="notes" id="screen-notes"></ul></section>
-
-    <section class="card"><h2>5 · Practice mode</h2>
-      <p class="muted">Rehearse on a copy of your memory. Anything you save or forget in practice does not touch the real memory.</p>
-      <button id="practice" class="secondary"></button></section>
-
-    <section class="card wide"><h2>4 · What NeuroBrain remembers</h2><div id="sources"></div></section>
+<body>
+<aside id="side" aria-label="Your saved notes">
+  <div class="name">NeuroBrain</div>
+  <button class="item act" id="new-chat">New chat</button>
+  <button class="item act" id="save-notion">Save from Notion</button>
+  <button class="item act" id="save-screen">Save from screen</button>
+  <h2>Saved notes</h2>
+  <div id="sources"></div>
+  <div class="foot">
+    <button class="item act" id="open-settings">Settings</button>
+    <small id="ready"></small>
   </div>
-  <dialog id="ask"><h2 id="ask-title"></h2><p id="ask-text"></p><ul class="notes" id="ask-list"></ul>
-    <button id="ask-yes" class="danger"></button><button id="ask-no" class="secondary"></button></dialog>
-  <footer class="muted">Everything runs on this Mac. Your notes are not used for training. Forgetting removes notes from NeuroBrain; your Notion page and files stay as they are.</footer>
+</aside>
+<div id="scrim"></div>
+<main>
+  <div class="top"><button id="menu" aria-label="Open your saved notes">☰</button><div class="name">NeuroBrain</div><button class="act" id="new-chat-top" aria-label="New chat">＋</button></div>
+  <div id="practice-banner" hidden>Practice mode: you're using a copy of your memory. Nothing you save or forget here changes the real one.</div>
+  <div id="scroll"><div class="col">
+    <div id="empty"><h1 id="empty-title"></h1><p id="empty-text"></p><button class="primary act" id="empty-save" hidden>Save from Notion</button></div>
+    <div id="thread" role="log" aria-live="polite"></div>
+  </div></div>
+  <div class="dock">
+    <form class="composer" id="composer">
+      <textarea id="question" rows="1" maxlength="2000" placeholder="Ask about your notes…" aria-label="Your question"></textarea>
+      <div class="row">
+        <div class="modes" role="group" aria-label="How to answer">
+          <button type="button" id="mode-quotes" aria-pressed="true" title="Shows the sentences you saved, word for word">Exact quotes</button>
+          <button type="button" id="mode-written" aria-pressed="false" title="Writes a short answer from your notes and lists the notes it used">Short answer</button>
+        </div>
+        <button class="send act" id="send" aria-label="Send">↑</button>
+      </div>
+    </form>
+    <p class="fine">I only know what you've saved, and I read each question on its own.</p>
+  </div>
 </main>
+
+<dialog id="confirm"><h3 id="confirm-title"></h3><p id="confirm-text"></p><ul id="confirm-list"></ul>
+  <div class="actions"><button class="danger" id="confirm-yes"></button><button class="plain" id="confirm-no"></button></div></dialog>
+
+<dialog id="notion"><h3>Connect your Notion page</h3>
+  <p class="soft">I'll read the page, keep its sentences, and save them here. Your Notion page isn't changed.</p>
+  <form id="notion-form">
+    <label for="token">Notion token</label><input id="token" type="password" autocomplete="off" maxlength="500" placeholder="Paste it here. It stays hidden.">
+    <label for="link">Page link</label><input id="link" autocomplete="off" maxlength="2000" placeholder="In Notion: ••• then Copy link">
+    <p class="soft">Already connected? Leave the token empty to change only the page. Plain lines work best: no indents, tables or @ mentions.</p>
+    <div class="actions"><button class="primary">Connect and save</button><button type="button" class="plain" id="notion-cancel">Cancel</button></div>
+  </form></dialog>
+
+<dialog id="screen"><h3>Save from your screen</h3>
+  <p class="soft">Open your note in its own VS Code window with the side bar hidden (Cmd+B). Then press Start and click that window within 5 seconds. Stay on it until you hear a sound.</p>
+  <form id="screen-form">
+    <label for="window">VS Code window name</label><input id="window" maxlength="500" placeholder="teal-kite.md">
+    <div class="actions"><button class="primary">Start</button><button type="button" class="plain" id="screen-cancel">Cancel</button></div>
+  </form></dialog>
+
+<dialog id="settings"><h3>Settings</h3>
+  <ul class="checks" id="checks"></ul><p id="chat-error" class="soft"></p>
+  <div class="actions"><button class="plain act" id="refresh">Check again</button></div>
+  <div class="sep"><strong>Notion</strong><p class="soft" id="notion-state"></p>
+    <div class="actions"><button class="plain act" id="change-notion">Change token or page</button></div></div>
+  <div class="sep"><strong>Practice mode</strong><p class="soft">Rehearse on a copy of your memory. Anything you save or forget while practising leaves the real memory alone.</p>
+    <div class="actions"><button class="plain act" id="practice"></button></div></div>
+  <div class="sep"><strong>Open WebUI</strong><p class="soft">The same notes are also available in Open WebUI. Pick <em>neurobrain-memory</em> or <em>neurobrain-explain</em>.</p>
+    <div class="actions"><a class="plain" href="http://127.0.0.1:8080" target="_blank" rel="noreferrer">Open Open WebUI</a><button class="plain act" id="restart-chat">Restart its connection</button></div></div>
+  <div class="actions"><button class="primary" id="settings-close">Done</button></div></dialog>
+
 <script nonce="__TOKEN__">
 const token='__TOKEN__', byId=id=>document.getElementById(id);
-let state={};
+let state={}, mode='quotes', working=false, sourceCount=0;
+const thread=byId('thread'), scroller=byId('scroll'), input=byId('question');
+
 async function api(path,payload){
   const response=await fetch(path,{method:payload?'POST':'GET',headers:{'X-NeuroBrain-Token':token,...(payload?{'Content-Type':'application/json'}:{})},...(payload?{body:JSON.stringify(payload)}:{})});
-  const data=await response.json();if(!response.ok)throw Error(data.error||'Something went wrong.');return data;
+  const data=await response.json();if(!response.ok)throw Error(data.error||'Something went wrong. Please try again.');return data;
 }
-function say(message,error){const s=byId('status');s.textContent=message;s.className=error?'error':'';}
-function element(tag,text,parent,className){const node=document.createElement(tag);node.textContent=text;if(className)node.className=className;parent.append(node);return node;}
-function list(target,items){target.replaceChildren();for(const item of items)element('li',item,target);}
-function ask(title,text,items,yes,no){
-  byId('ask-title').textContent=title;byId('ask-text').textContent=text;list(byId('ask-list'),items);
-  byId('ask-yes').textContent=yes;byId('ask-no').textContent=no;byId('ask-yes').disabled=byId('ask-no').disabled=false;byId('ask').showModal();
-  return new Promise(done=>{byId('ask-yes').onclick=()=>{byId('ask').close();done(true);};byId('ask-no').onclick=()=>{byId('ask').close();done(false);};byId('ask').oncancel=()=>done(false);});
+function el(tag,text,parent,className){const node=document.createElement(tag);if(text)node.textContent=text;if(className)node.className=className;parent.append(node);return node;}
+const plural=(n,word)=>`${n} ${word}${n===1?'':'s'}`;
+const toBottom=()=>{scroller.scrollTop=scroller.scrollHeight;};
+
+// The conversation
+function started(){byId('empty').hidden=true;}
+function newChat(){thread.replaceChildren();byId('empty').hidden=false;}
+function you(text){started();el('div',text,thread,'you');toBottom();}
+function say(text,className){started();const node=el('div','',thread,'reply');if(text)el('p',text,node,className);toBottom();return node;}
+function quotes(parent,items,withPlace=true){for(const item of items){el('blockquote',typeof item==='string'?item:item.text,parent);if(withPlace)el('div',`${item.from}, ${item.lines}`,parent,'meta');}}
+function showReply(node,data){
+  node.replaceChildren();
+  if(data.status==='none')return el('p',"I couldn't find that in your saved notes. If it's on a page you haven't saved yet, save it and ask me again.",node);
+  if(data.status==='unclear')return el('p',data.text,node);
+  if(data.status==='quotes'){el('p',"Here's what your notes say.",node);quotes(node,data.sources);return;}
+  el('p',data.text,node);
+  el('div','Written by the model on this Mac, so please check it against your notes.',node,'mark');
+  const box=el('details','',node);box.open=true;el('summary',`Notes it used (${data.sources.length})`,box);quotes(box,data.sources);
 }
-async function run(working,action){
-  const buttons=[...document.querySelectorAll('button')];buttons.forEach(b=>b.disabled=true);say(working);
-  try{await action();}catch(error){say(error.message,true);}finally{buttons.forEach(b=>b.disabled=false);}
+
+// Work in progress: one thing at a time, since the page and the model share this Mac.
+async function busy(action){
+  if(working)return;working=true;document.querySelectorAll('.act').forEach(b=>b.disabled=true);
+  try{await action();}finally{working=false;document.querySelectorAll('.act').forEach(b=>b.disabled=false);}
 }
+async function job(waiting,action){
+  if(working)return;
+  const node=say(waiting,'thinking');
+  await busy(async()=>{
+    try{const result=await action();node.replaceChildren();if(result)reply(node,result);}
+    catch(error){node.replaceChildren();el('p',error.message,node,'oops');}
+    await refresh();toBottom();
+  });
+}
+function reply(node,result){
+  el('p',result.text,node);
+  if(result.notes&&result.notes.length){const box=el('details','',node);el('summary',`What I saved (${result.notes.length})`,box);quotes(box,result.notes,false);}
+}
+function confirmBox(title,text,items,yes,no){
+  byId('confirm-title').textContent=title;byId('confirm-text').textContent=text;
+  const list=byId('confirm-list');list.replaceChildren();for(const item of items)el('li',item,list);
+  byId('confirm-yes').textContent=yes;byId('confirm-no').textContent=no;byId('confirm').showModal();
+  return new Promise(done=>{byId('confirm-yes').onclick=()=>{byId('confirm').close();done(true);};byId('confirm-no').onclick=()=>{byId('confirm').close();done(false);};byId('confirm').onclose=()=>done(false);});
+}
+
+// Asking
+async function send(){
+  const question=input.value.trim();if(!question||working)return;
+  input.value='';grow();you(question);
+  const node=say(mode==='written'?'Reading your notes and writing an answer':'Looking through your notes','thinking');
+  await busy(async()=>{
+    try{showReply(node,await api('/api/ask',{question,mode}));}
+    catch(error){node.replaceChildren();el('p',error.message,node,'oops');await refresh();}
+    toBottom();
+  });
+  input.focus();
+}
+function grow(){input.style.height='auto';input.style.height=Math.min(input.scrollHeight,200)+'px';}
+function setMode(next){mode=next;for(const m of['quotes','written'])byId('mode-'+m).setAttribute('aria-pressed',String(m===next));}
+byId('composer').onsubmit=event=>{event.preventDefault();send();};
+input.oninput=grow;
+input.onkeydown=event=>{if(event.key==='Enter'&&!event.shiftKey&&!event.isComposing){event.preventDefault();send();}};
+byId('mode-quotes').onclick=()=>setMode('quotes');byId('mode-written').onclick=()=>setMode('written');
+
+// Saved notes
 function label(source){
   const o=source.observation;if(!o)return 'File: '+source.path.split('/').pop();
-  if(o.route==='page-api')return o.source===state.page?'Notion page (your connected page)':'Notion page';
-  if(o.route==='screen-ocr')return 'Screen: '+o.source;
-  return 'File: '+o.source.split('/').pop();
+  if(o.route==='page-api')return 'Notion page';if(o.route==='browser-page')return 'Web page';
+  if(o.route==='screen-ocr')return 'Screen: '+o.source;return 'File: '+o.source.split('/').pop();
 }
 async function loadStatus(){
   state=await api('/api/status');
-  const checks=[['Local AI (Ollama)',state.ollama],['Reading model',state.models['qwen3.5:4b']],['Answer model (selector v2)',state.models['neurobrain-selector-v2']],['Chat connection',state.chat],['Chat window (Open WebUI)',state.openwebui]];
-  const target=byId('checks');target.replaceChildren();for(const [name,ok] of checks)element('li',name,target,ok?'ok':'bad');
-  byId('chat-error').textContent=state.chat_error||(state.ollama?'':'Open the Ollama app, then press Check again.');
-  byId('notion-state').textContent=state.notion&&state.page?'Connected ✓  Page …'+state.page.slice(-6):'Not connected yet. Open "Connect Notion" below.';
-  byId('notion-setup').open=!(state.notion&&state.page);
+  const names={'qwen3.5:4b':'Reading model'},checks=[['Ollama (runs the models on this Mac)',state.ollama]];
+  for(const [model,ok] of Object.entries(state.models))checks.push([(names[model]||'Answer model')+' ('+model+')',ok]);
+  checks.push(['Open WebUI window (optional)',state.openwebui],['Open WebUI connection (optional)',state.chat]);
+  const target=byId('checks');target.replaceChildren();for(const [name,ok] of checks)el('li',(ok?'Ready: ':'Not ready: ')+name,target,ok?'':'bad');
+  byId('chat-error').textContent=state.chat_error||'';
+  byId('notion-state').textContent=state.notion&&state.page?'Connected to the page ending …'+state.page.slice(-6)+'.':'Not connected yet.';
+  byId('practice-banner').hidden=!state.practice;
+  byId('practice').textContent=state.practice?'Turn practice off':'Turn practice on';
   if(!byId('window').value)byId('window').value=state.window;
-  byId('practice-banner').style.display=state.practice?'block':'none';
-  byId('practice').textContent=state.practice?'Turn practice off (back to real memory)':'Turn practice on';
+  const missing=Object.entries(state.models).filter(([,ok])=>!ok).map(([m])=>m);
+  const ready=byId('ready');
+  ready.className=!state.ollama||missing.length?'problem':'';
+  ready.textContent=!state.ollama?"Ollama isn't open. Open it, then check again in Settings.":missing.length?'Ollama is missing '+missing.join(' and ')+'.':'Ready. Everything stays on this Mac.';
 }
 async function loadSources(){
-  const rows=(await api('/api/sources')).filter(s=>s.active),target=byId('sources');target.replaceChildren();
-  if(!rows.length)element('p','Nothing saved yet.',target,'muted');
+  const rows=(await api('/api/sources')).filter(s=>s.active),target=byId('sources');target.replaceChildren();sourceCount=rows.length;
+  if(!rows.length)el('p','Nothing saved yet.',target,'none');
   for(const source of rows){
-    const article=element('article','',target),text=element('div','',article);
-    element('strong',label(source),text);element('div',`${source.chunks} saved note${source.chunks===1?'':'s'}`,text,'muted');
-    element('button','Forget…',article,'secondary').onclick=()=>run('Getting ready…',()=>forget(source));
+    const row=el('div','',target,'src'),text=el('span','',row);
+    text.append(label(source));el('small',plural(source.chunks,'note'),text);
+    const button=el('button','Forget',row,'act');button.setAttribute('aria-label','Forget '+label(source));button.onclick=()=>{closeSide();busy(()=>forget(source));};
   }
+  byId('empty-title').textContent=rows.length?'What would you like to know?':"Let's save something first";
+  byId('empty-text').textContent=rows.length?'Ask about anything you saved. I answer only from your notes.':'Save a Notion page and I can answer questions about it.';
+  byId('empty-save').hidden=rows.length>0;
 }
+async function refresh(){try{await loadStatus();await loadSources();}catch(error){}}
 async function forget(source){
-  const [inspected,preview]=await Promise.all([api('/api/inspect?id='+source.id),api('/api/preview?id='+source.id)]);
-  const extra=preview.versions>1?` This also removes ${preview.versions-1} older saved version(s) and copies.`:'';
-  say('');
-  if(!await ask('Forget '+label(source)+'?',`NeuroBrain will delete these ${preview.chunks} saved note(s). This cannot be undone.${extra}`,inspected.chunks.map(c=>c.text),'Yes, forget','No, keep it'))return say('Nothing was deleted.');
-  const result=await api('/api/forget',{id:source.id,preview_token:preview.preview_token});
-  say(`Forgotten: ${result.removed_chunks} note(s) deleted. ${result.verified?'Deletion checked.':'Deleted; the database will finish cleaning up when the chat is restarted.'}`);
-  await loadSources();
+  try{
+    const [inspected,preview]=await Promise.all([api('/api/inspect?id='+source.id),api('/api/preview?id='+source.id)]);
+    const extra=preview.versions>1?` This also removes ${plural(preview.versions-1,'older saved version')} and copies.`:'';
+    if(!await confirmBox('Forget '+label(source)+'?',`I'll delete these ${plural(preview.chunks,'saved note')}. This can't be undone.${extra}`,inspected.chunks.map(c=>c.text),'Yes, forget','No, keep it'))return;
+    const result=await api('/api/forget',{id:source.id,preview_token:preview.preview_token});
+    newChat();
+    say(`Done. I forgot ${plural(result.removed_chunks,'note')}${result.verified?'':' (the database will finish tidying up when the chat restarts)'}. I also cleared this chat so those sentences don't stay on screen. Your Notion page and files haven't changed.`);
+    await loadSources();
+  }catch(error){say(error.message,'oops');}
 }
+
+// Saving
 async function savePage(confirm){
-  let result=await api('/api/notion/save',{confirm});
+  const result=await api('/api/notion/save',{confirm});
   if(result.needs_confirm){
-    say('');
-    if(!await ask('Save the page again?',result.message,[],'Yes, save','No'))return say('Nothing was saved.');
-    return run('Reading the Notion page… (about 10 to 30 seconds)',()=>savePage('yes'));
+    if(!await confirmBox('Save this page again?',result.message,[],'Yes, save again','No, keep what I have'))return {text:'Okay, I left your saved notes as they are.'};
+    return savePage('yes');
   }
-  list(byId('page-notes'),result.notes);
-  say(result.notes.length?`Saved ${result.notes.length} note(s) from the page. Ask about them in the chat.`:'Saved, but NeuroBrain found nothing worth keeping on the page.');
-  await loadSources();
+  const n=result.notes.length;
+  return {text:n?`Saved ${plural(n,'note')} from your Notion page. You can ask about them now.`:"I read the page, but didn't find anything worth keeping on it.",notes:result.notes};
 }
-byId('save-page').onclick=()=>run('Reading the Notion page… (about 10 to 30 seconds)',()=>savePage(''));
-byId('notion-form').onsubmit=event=>{event.preventDefault();run('Connecting…',async()=>{await api('/api/notion/connect',{token:byId('token').value,link:byId('link').value});byId('token').value='';byId('link').value='';await loadStatus();say('Notion is connected. Now press Save page.');});};
-byId('save-screen').onclick=()=>run('Click your VS Code window now, and stay there until you hear a sound…',async()=>{const result=await api('/api/screen/save',{title:byId('window').value});list(byId('screen-notes'),result.notes);say(result.notes.length?`Saved ${result.notes.length} note(s) from the screen.`:'Saved, but NeuroBrain found nothing worth keeping on the screen.');await loadSources();});
-byId('practice').onclick=()=>run('Switching…',async()=>{await api('/api/practice',{on:state.practice?'no':'yes'});await loadStatus();await loadSources();say(state.practice?'Practice mode is on.':'Back to the real memory.');});
-byId('restart-chat').onclick=()=>run('Restarting the chat…',async()=>{await api('/api/chat/restart',{});await loadStatus();say(state.chat?'The chat is running.':'');});
-byId('refresh').onclick=()=>run('Checking…',async()=>{await loadStatus();await loadSources();say('');});
-run('Loading…',async()=>{await loadStatus();await loadSources();say('');});
+function saveFromNotion(){
+  closeSide();if(!(state.notion&&state.page))return openNotion();
+  job('Reading your Notion page. This takes about 10 to 30 seconds',()=>savePage(''));
+}
+function openNotion(){byId('settings').close();byId('notion').showModal();(state.notion?byId('link'):byId('token')).focus();}
+byId('notion-form').onsubmit=event=>{
+  event.preventDefault();const body={token:byId('token').value,link:byId('link').value};
+  byId('notion').close();
+  job('Connecting to Notion',async()=>{
+    await api('/api/notion/connect',body);byId('token').value='';byId('link').value='';await loadStatus();
+    return savePage('');
+  });
+};
+byId('notion-cancel').onclick=()=>byId('notion').close();
+byId('screen-form').onsubmit=event=>{
+  event.preventDefault();const title=byId('window').value;byId('screen').close();
+  job('Click your VS Code window now, and stay on it until you hear a sound',async()=>{
+    const n=(await api('/api/screen/save',{title})).notes;
+    return {text:n.length?`Saved ${plural(n.length,'note')} from your screen. You can ask about them now.`:"I read the window, but didn't find anything worth keeping on it.",notes:n};
+  });
+};
+byId('screen-cancel').onclick=()=>byId('screen').close();
+byId('save-notion').onclick=saveFromNotion;byId('empty-save').onclick=saveFromNotion;
+byId('save-screen').onclick=()=>{closeSide();byId('screen').showModal();byId('window').focus();};
+
+// Settings, practice and the side bar
+byId('open-settings').onclick=()=>{closeSide();byId('settings').showModal();};
+byId('settings-close').onclick=()=>byId('settings').close();
+byId('change-notion').onclick=openNotion;
+byId('refresh').onclick=()=>busy(refresh);
+byId('restart-chat').onclick=()=>busy(async()=>{try{await api('/api/chat/restart',{});}catch(error){say(error.message,'oops');}await refresh();});
+byId('practice').onclick=()=>busy(async()=>{
+  try{
+    await api('/api/practice',{on:state.practice?'no':'yes'});await refresh();newChat();byId('settings').close();
+    say(state.practice?"Practice mode is on. I'm using a copy of your memory now.":"Practice mode is off. I'm back on your real memory.");
+  }catch(error){say(error.message,'oops');}
+});
+const side=byId('side');
+function closeSide(){side.classList.remove('open');byId('scrim').classList.remove('on');}
+byId('menu').onclick=()=>{side.classList.add('open');byId('scrim').classList.add('on');};
+byId('scrim').onclick=closeSide;
+document.onkeydown=event=>{if(event.key==='Escape')closeSide();};
+const fresh=()=>{closeSide();newChat();input.focus();};
+byId('new-chat').onclick=fresh;byId('new-chat-top').onclick=fresh;
+
+busy(refresh).then(()=>input.focus());
 </script></body></html>

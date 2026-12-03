@@ -156,6 +156,9 @@ def create_server(
                     "/api/notion/save": lambda: control.save_page(
                         payload.get("confirm", "")
                     ),
+                    "/api/ask": lambda: control.ask(
+                        payload.get("question", ""), payload.get("mode", "quotes")
+                    ),
                     "/api/screen/save": lambda: control.save_screen(
                         payload.get("title", "")
                     ),
